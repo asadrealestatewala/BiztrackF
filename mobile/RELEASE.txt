@@ -1,0 +1,15 @@
+# BizTrack mobile release guide
+
+Bundle IDs: `com.biztrack.app` (iOS + Android). Change in `app.json` BEFORE the first store upload if you want a different ID (it cannot change later).
+
+## One-time (owner only)
+1. Apple Developer Program ($99/yr) + App Store Connect app record -> put its numeric ID in `eas.json` (`submit.production.ios.ascAppId`).
+2. Google Play Console ($25) app record; create a service account JSON, save as `mobile/google-service-account.json` (gitignored). First upload must be done manually in the Play Console.
+3. `npm i -g eas-cli && eas login`, then in `mobile/`: `eas init` (project ID in app.json belongs to the old account if different).
+4. Set `EXPO_PUBLIC_API_URL` / `EXPO_PUBLIC_WEB_APP_URL` via `eas env:create` (production).
+5. Store listing: screenshots, description, privacy policy URL, data-safety form, age rating.
+
+## Build / submit
+- APK for website download: `eas build -p android --profile apk`, host the file, set `NEXT_PUBLIC_APK_URL` in the frontend.
+- Stores: `eas build -p all --profile production`, then `eas submit -p android` / `eas submit -p ios`.
+- After publishing set `NEXT_PUBLIC_PLAY_STORE_URL` and `NEXT_PUBLIC_APP_STORE_URL` in the frontend env.

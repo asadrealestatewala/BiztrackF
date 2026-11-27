@@ -22,6 +22,7 @@ import { LandingNav } from "../components/landing/LandingNav";
 import { LazyLandingSection } from "../components/landing/LazyLandingSection";
 import { BizTrackLogo } from "../components/brand/BizTrackLogo";
 import { LandingFooter } from "../components/landing/LandingFooter";
+import { MobileAppDownloadSection } from "../components/landing/MobileAppDownloadSection";
 import type { LandingPlan } from "../components/landing/LandingPricingSection";
 
 const ProductCrmOverviewSection = dynamic(
@@ -511,6 +512,8 @@ export default function LandingPage() {
       <LazyLandingSection minHeight="min-h-[280px]">
         <LandingCtaSection />
       </LazyLandingSection>
+
+      <MobileAppDownloadSection />
 
       <LazyLandingSection minHeight="min-h-[360px]">
         <LandingPlanModulesSection />
