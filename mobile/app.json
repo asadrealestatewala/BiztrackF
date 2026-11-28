@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "BizTrack",
-    "slug": "mobile",
+    "slug": "biztrack",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
@@ -49,7 +49,8 @@
       [
         "expo-camera",
         {
-          "cameraPermission": "Allow BizTrack to scan product QR codes and barcodes."
+          "cameraPermission": "Allow BizTrack to scan product QR codes and barcodes.",
+          "recordAudioAndroid": false
         }
       ],
       [
@@ -63,15 +64,16 @@
     ],
     "extra": {
       "eas": {
-        "projectId": "5f25ccf5-3dcb-46f9-9aef-3fb37633cd77"
+        "projectId": "3562a5f9-07e3-409f-b0b8-61e4f2939a57"
       }
     },
     "runtimeVersion": {
       "policy": "appVersion"
     },
+    "description": "BizTrack: manage CRM, sales, inventory, HR and more on the go.",
+    "owner": "asadzaman",
     "updates": {
-      "url": "https://u.expo.dev/5f25ccf5-3dcb-46f9-9aef-3fb37633cd77"
-    },
-    "description": "BizTrack: manage CRM, sales, inventory, HR and more on the go."
+      "url": "https://u.expo.dev/3562a5f9-07e3-409f-b0b8-61e4f2939a57"
+    }
   }
 }

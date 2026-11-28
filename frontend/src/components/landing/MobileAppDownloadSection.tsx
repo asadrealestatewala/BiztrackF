@@ -5,7 +5,9 @@ import { Download, Smartphone } from "lucide-react";
 // Configure via env (NEXT_PUBLIC_*) once the app is published / the APK is hosted.
 const PLAY_URL = process.env.NEXT_PUBLIC_PLAY_STORE_URL || "";
 const APP_STORE_URL = process.env.NEXT_PUBLIC_APP_STORE_URL || "";
-const APK_URL = process.env.NEXT_PUBLIC_APK_URL || "";
+// The APK is hosted on our own server (fetched during deploy, see
+// frontend/apk-download-url.txt and .github/workflows/deploy.yml).
+const APK_URL = process.env.NEXT_PUBLIC_APK_URL || "/downloads/biztrack.apk";
 
 function StoreLink({ href, label, children }: { href: string; label: string; children: React.ReactNode }) {
   const base = "inline-flex items-center gap-2 rounded-lg px-5 py-3 text-sm font-medium transition-colors";
