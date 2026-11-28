@@ -650,17 +650,24 @@ def _parse_tenant(tenant_id: str, db: Session):
 
 
 async def get_tenant_roles(tenant_id: str, db: Session, current_user):
-    """Roles the console owner can give a new user (owner role excluded)."""
+    """Roles the console owner can give a new user. Owner (full tenant access) is listed first."""
     require_super_admin(current_user)
     tenant_uuid = _parse_tenant(tenant_id, db)
     roles = (
         db.query(Role)
-        .filter(Role.tenant_id == tenant_uuid, Role.isActive == True, Role.name != "owner")
+        .filter(Role.tenant_id == tenant_uuid, Role.isActive == True)
         .order_by(Role.display_name)
         .all()
     )
+    roles.sort(key=lambda r: 0 if r.name == "owner" else 1)
     return [
-        {"id": str(r.id), "name": r.name, "displayName": r.display_name or r.name}
+        {
+            "id": str(r.id),
+            "name": r.name,
+            "displayName": "Owner (full access to this business)"
+            if r.name == "owner"
+            else (r.display_name or r.name),
+        }
         for r in roles
     ]
 
@@ -703,7 +710,13 @@ async def add_tenant_user(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Enter a valid email address")
 
     created = create_user_for_tenant(
-        db, str(tenant_uuid), user_create, data.role_id, current_user, background_tasks
+        db,
+        str(tenant_uuid),
+        user_create,
+        data.role_id,
+        current_user,
+        background_tasks,
+        allow_owner=True,
     )
 
     db.add(

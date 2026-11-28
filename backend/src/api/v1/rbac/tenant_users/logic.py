@@ -426,6 +426,7 @@ def create_user_for_tenant(
     role_id: str,
     current_user,
     background_tasks=None,
+    allow_owner: bool = False,
 ) -> User:
     existing_global_user = get_user_by_email(user_data.email, db)
     if existing_global_user:
@@ -438,7 +439,8 @@ def create_user_for_tenant(
     role = get_tenant_role(db, role_id, tenant_id)
     if not role:
         raise HTTPException(status_code=404, detail="Role not found")
-    ensure_owner_role_assignment(db, role, str(current_user.id), tenant_id)
+    if not allow_owner:
+        ensure_owner_role_assignment(db, role, str(current_user.id), tenant_id)
     hashed_password = get_password_hash(user_data.password)
     user_dict = user_data.dict()
     user_dict.pop('password')
