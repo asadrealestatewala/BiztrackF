@@ -36,7 +36,7 @@ def get_next_job_card_number(db: Session, tenant_id: str) -> str:
     """
     numbers = (
         db.query(JobCard.job_card_number)
-        .filter(JobCard.tenant_id == tenant_id, JobCard.is_active == True)
+        .filter(JobCard.tenant_id == tenant_id)
         .all()
     )
     max_number = 0

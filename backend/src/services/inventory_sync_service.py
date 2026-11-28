@@ -58,7 +58,40 @@ class InventorySyncService:
                 .order_by(Warehouse.createdAt.asc())
                 .first()
             )
-        return str(warehouse.id) if warehouse else None
+        if not warehouse:
+            # Always have a warehouse so every stock change is logged and can
+            # be reversed later (restore on delete/edit relies on movements).
+            warehouse = Warehouse(
+                id=uuid.uuid4(),
+                tenant_id=tenant_id,
+                createdBy="system",
+                name="Main Warehouse",
+                code=f"MAIN-{str(tenant_id).replace('-', '')[:12].upper()}",
+                description="Created automatically for stock tracking",
+                isActive=True,
+            )
+            self.db.add(warehouse)
+            self.db.flush()
+        return str(warehouse.id)
+
+    def _lock_product(self, product_id: str, tenant_id: str) -> Optional[Product]:
+        """Fetch a product with a row lock so concurrent sales can't oversell."""
+        return (
+            self.db.query(Product)
+            .filter(Product.id == product_id, Product.tenant_id == tenant_id)
+            .with_for_update()
+            .first()
+        )
+
+    @staticmethod
+    def _whole_quantity(raw: Any) -> int:
+        qty = float(raw or 0)
+        if qty != int(qty):
+            raise ValueError(
+                f"Stock-tracked items need whole-number quantities (got {raw}). "
+                "Use a smaller unit (e.g. millilitres) instead of fractions."
+            )
+        return int(qty)
 
     def _invoice_movements(self, invoice_id: str, tenant_id: str) -> List[StockMovement]:
         return (
@@ -169,12 +202,16 @@ class InventorySyncService:
 
         for item in item_rows:
             product_id = item.get("productId")
-            quantity = int(item.get("quantity", 0))
+            try:
+                quantity = self._whole_quantity(item.get("quantity", 0))
+            except ValueError as exc:
+                errors.append(str(exc))
+                continue
 
             if skip_deducted and deducted_by_product.get(product_id, 0) >= quantity:
                 continue
 
-            product = get_product_by_id(product_id, self.db, tenant_id)
+            product = self._lock_product(product_id, tenant_id)
             if not product:
                 errors.append(f"Product {product_id} not found")
                 continue
@@ -232,7 +269,7 @@ class InventorySyncService:
         movements = self._invoice_movements(invoice_id, tenant_id)
         restored = 0
         for movement in movements:
-            product = get_product_by_id(str(movement.productId), self.db, tenant_id)
+            product = self._lock_product(str(movement.productId), tenant_id)
             if product:
                 product.stockQuantity += movement.quantity
                 product.updatedAt = datetime.utcnow()
@@ -298,12 +335,16 @@ class InventorySyncService:
 
         for item in item_rows:
             product_id = item.get("productId")
-            quantity = int(item.get("quantity", 0))
+            try:
+                quantity = self._whole_quantity(item.get("quantity", 0))
+            except ValueError as exc:
+                errors.append(str(exc))
+                continue
 
             if skip_existing and added_by_product.get(product_id, 0) >= quantity:
                 continue
 
-            product = get_product_by_id(product_id, self.db, tenant_id)
+            product = self._lock_product(product_id, tenant_id)
             if not product:
                 errors.append(f"Product {product_id} not found")
                 continue
@@ -354,8 +395,13 @@ class InventorySyncService:
         movements = self._purchase_order_movements(po_id, tenant_id)
         reversed_count = 0
         for movement in movements:
-            product = get_product_by_id(str(movement.productId), self.db, tenant_id)
+            product = self._lock_product(str(movement.productId), tenant_id)
             if product:
+                if product.stockQuantity < movement.quantity:
+                    logger.warning(
+                        "Reversing PO %s: product %s has %s in stock but %s was added; flooring at 0",
+                        po_id, movement.productId, product.stockQuantity, movement.quantity,
+                    )
                 product.stockQuantity = max(0, product.stockQuantity - movement.quantity)
                 product.updatedAt = datetime.utcnow()
             self.db.delete(movement)

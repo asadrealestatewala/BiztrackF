@@ -57,6 +57,25 @@ def _send_customer_whatsapp(jc, subject: str = "created", db: Optional[Session] 
         )
 
 
+def _validate_linked_documents(db: Session, tenant_id: str, data: dict) -> None:
+    """Linked invoice / purchase order must belong to the same tenant."""
+    from ...models.invoices import Invoice
+    from ...config.inventory_models import PurchaseOrder
+
+    if data.get("invoice_id"):
+        found = db.query(Invoice.id).filter(
+            Invoice.id == data["invoice_id"], Invoice.tenant_id == tenant_id
+        ).first()
+        if not found:
+            raise HTTPException(status_code=400, detail="Linked invoice not found")
+    if data.get("purchase_order_id"):
+        found = db.query(PurchaseOrder.id).filter(
+            PurchaseOrder.id == data["purchase_order_id"], PurchaseOrder.tenant_id == tenant_id
+        ).first()
+        if not found:
+            raise HTTPException(status_code=400, detail="Linked purchase order not found")
+
+
 def _job_card_to_response(jc) -> JobCardResponse:
     assigned_to_name = None
     if getattr(jc, "assigned_to", None):
@@ -183,6 +202,7 @@ def create_job_card_endpoint(
         data["invoice_id"] = data["invoice_id"] or None
     if "vat_rate" not in data:
         data["vat_rate"] = 0.15
+    _validate_linked_documents(db, tenant_id, data)
     jc = create_job_card(data, db, tenant_id)
     from ...config.workshop_document_links import sync_workshop_document_links
     sync_workshop_document_links(
@@ -271,6 +291,7 @@ def update_job_card_endpoint(
         data["purchase_order_id"] = data["purchase_order_id"] or None
     if "invoice_id" in data:
         data["invoice_id"] = data["invoice_id"] or None
+    _validate_linked_documents(db, tenant_id, data)
     update_data = {k: v for k, v in data.items() if hasattr(jc, k)}
     update_job_card(job_card_id, update_data, db, tenant_id)
     jc = get_job_card_by_id(job_card_id, db, tenant_id)
