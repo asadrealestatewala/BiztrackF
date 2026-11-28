@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useRef } from "react";
 import { useAuth } from "@/src/hooks/useAuth";
 import { DashboardLayout } from "@/src/components/layout";
+import { MobileAppDownloadCard } from "@/src/components/landing/MobileAppDownloadSection";
 import {
   Card,
   CardContent,
@@ -626,6 +627,7 @@ export default function ProfilePage() {
               </Card>
             </TabsContent>
           </Tabs>
+          <MobileAppDownloadCard />
         </div>
       </div>
     </DashboardLayout>
