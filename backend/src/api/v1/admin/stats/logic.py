@@ -11,7 +11,7 @@ async def get_admin_stats(
     db: Session,
     current_user,
 ):
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'tenants.view')
 
     try:
         total_tenants = db.query(TenantModel).count()

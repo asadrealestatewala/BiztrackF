@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, status
-from ...api.dependencies import require_super_admin
+from ...api.dependencies import require_platform_permission
 from sqlalchemy.orm import Session
 from sqlalchemy import and_
 
@@ -9,7 +9,7 @@ from ...models.user_models import PlansResponse, PlanUpdate
 
 router = APIRouter(prefix="/plans", tags=["plans"])
 
-@router.get("", response_model=PlansResponse, dependencies=[Depends(require_super_admin)])
+@router.get("", response_model=PlansResponse, dependencies=[Depends(require_platform_permission("billing.view"))])
 async def get_available_plans(db: Session = Depends(get_db)):
     """Get all subscription plans (including inactive ones for admin)"""
     # Get ALL plans, not just active ones, for admin management
@@ -28,7 +28,7 @@ async def get_available_plans(db: Session = Depends(get_db)):
         plans_out.append(plan_dict)
     return PlansResponse(plans=plans_out)
 
-@router.get("/debug", dependencies=[Depends(require_super_admin)])
+@router.get("/debug", dependencies=[Depends(require_platform_permission("billing.view"))])
 async def debug_plans(db: Session = Depends(get_db)):
     """Debug endpoint to check all plans"""
     all_plans = db.query(Plan).all()
@@ -48,7 +48,7 @@ async def debug_plans(db: Session = Depends(get_db)):
         ]
     }
 
-@router.put("/{plan_id}/activate", dependencies=[Depends(require_super_admin)])
+@router.put("/{plan_id}/activate", dependencies=[Depends(require_platform_permission("billing.manage"))])
 async def activate_plan(plan_id: str, db: Session = Depends(get_db)):
     """Activate a subscription plan"""
     try:
@@ -70,7 +70,7 @@ async def activate_plan(plan_id: str, db: Session = Depends(get_db)):
             detail=f"Failed to activate plan: {str(e)}"
         )
 
-@router.put("/{plan_id}/deactivate", dependencies=[Depends(require_super_admin)])
+@router.put("/{plan_id}/deactivate", dependencies=[Depends(require_platform_permission("billing.manage"))])
 async def deactivate_plan(plan_id: str, db: Session = Depends(get_db)):
     """Deactivate a subscription plan"""
     try:
@@ -92,7 +92,7 @@ async def deactivate_plan(plan_id: str, db: Session = Depends(get_db)):
             detail=f"Failed to deactivate plan: {str(e)}"
         )
 
-@router.put("/{plan_id}", dependencies=[Depends(require_super_admin)])
+@router.put("/{plan_id}", dependencies=[Depends(require_platform_permission("billing.manage"))])
 async def update_plan(plan_id: str, plan_update: PlanUpdate, db: Session = Depends(get_db)):
     """Update a subscription plan"""
     try:

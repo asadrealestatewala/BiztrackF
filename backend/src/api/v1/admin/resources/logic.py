@@ -20,7 +20,7 @@ async def get_tenant_invoice_details(
     db: Session,
     current_user,
 ):
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'tenants.view')
 
     try:
         tenant = db.query(TenantModel).filter(TenantModel.id == tenant_id).first()

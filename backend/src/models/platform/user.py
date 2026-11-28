@@ -20,6 +20,7 @@ class User(Base):
     lastName = Column(String)
     hashedPassword = Column(String, nullable=False)
     userRole = Column(String, nullable=False, default="team_member")
+    platformRole = Column(String, nullable=True)  # console staff only: owner / billing / support
     avatar = Column(String)
     isActive = Column(Boolean, default=True)
     lastLogin = Column(DateTime)

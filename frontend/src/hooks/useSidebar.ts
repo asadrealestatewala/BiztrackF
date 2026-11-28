@@ -246,7 +246,16 @@ export function useSidebar() {
   const filteredItems = useMemo(() => {
     const currentTenantId = apiService.getTenantId();
     if (isSuperAdmin && !currentTenantId) {
+      const staffPerms = user?.platformPermissions;
       return superAdminMenuItems.filter((item) => {
+        // Staff with a limited platform role only see what their role allows.
+        // No permission list (older session) means a platform owner.
+        if (
+          item.platformPermission &&
+          staffPerms &&
+          !staffPerms.includes(item.platformPermission)
+        )
+          return false;
         if (!searchQuery.trim()) return true;
         const query = searchQuery.toLowerCase();
         if (item.text.toLowerCase().includes(query)) return true;

@@ -15,6 +15,9 @@ export interface User {
   avatar?: string;
   tenantLogoUrl?: string;
   permissions?: string[];
+  /** Console staff only: owner | billing | support (empty = owner). */
+  platformRole?: string | null;
+  platformPermissions?: string[];
   isActive?: boolean;
   createdAt?: string;
   updatedAt?: string;

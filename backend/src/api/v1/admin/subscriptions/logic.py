@@ -9,7 +9,7 @@ async def get_all_subscriptions(
     db: Session,
     current_user,
 ):
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'billing.view')
 
     try:
         subscriptions = db.query(Subscription).join(TenantModel, Subscription.tenant_id == TenantModel.id).all()

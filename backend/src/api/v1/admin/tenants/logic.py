@@ -25,7 +25,7 @@ async def toggle_tenant_stripe(
     db: Session,
     current_user,
 ):
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'billing.manage')
 
     try:
         tenant = db.query(TenantModel).filter(TenantModel.id == tenant_id).first()
@@ -72,7 +72,7 @@ async def get_all_tenants(
     db: Session,
     current_user,
 ):
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'tenants.view')
 
     try:
         query = db.query(TenantModel)
@@ -149,7 +149,7 @@ async def get_tenant_details(
     db: Session,
     current_user,
 ):
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'tenants.view')
 
     try:
         tenant = db.query(TenantModel).filter(TenantModel.id == tenant_id).first()
@@ -251,7 +251,7 @@ async def update_tenant_status(
     db: Session,
     current_user,
 ):
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'tenants.manage')
 
     try:
         tenant = db.query(TenantModel).filter(TenantModel.id == tenant_id).first()
@@ -396,7 +396,7 @@ async def get_tenant_complete_details(
     db: Session,
     current_user,
 ):
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'tenants.view')
 
     try:
         tenant = db.query(TenantModel).filter(TenantModel.id == tenant_id).first()
@@ -576,7 +576,7 @@ async def reset_tenant_user_password(
     Passwords are stored hashed, so the existing one can never be shown.
     The new password is returned once and never stored in plain text or logged.
     """
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'tenants.users')
 
     try:
         tenant_uuid = uuid.UUID(tenant_id)
@@ -651,7 +651,7 @@ def _parse_tenant(tenant_id: str, db: Session):
 
 async def get_tenant_roles(tenant_id: str, db: Session, current_user):
     """Roles the console owner can give a new user. Owner (full tenant access) is listed first."""
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'tenants.users')
     tenant_uuid = _parse_tenant(tenant_id, db)
     roles = (
         db.query(Role)
@@ -684,7 +684,7 @@ async def add_tenant_user(
     from ...rbac.tenant_users.logic import create_user_for_tenant
     from .....models.user_models import UserCreate
 
-    require_super_admin(current_user)
+    require_super_admin(current_user, 'tenants.users')
     tenant_uuid = _parse_tenant(tenant_id, db)
 
     email = (data.email or "").strip().lower()

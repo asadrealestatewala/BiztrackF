@@ -1,3 +1,4 @@
+from .....core.platform_roles import platform_role_of, permission_list
 from typing import Optional
 
 from fastapi import HTTPException, status
@@ -55,7 +56,9 @@ async def get_current_user_info(current_user, db: Session, tenant_context: Optio
         userRole=current_user.userRole,
         avatar=current_user.avatar,
         tenantLogoUrl=tenant_logo_url,
-        permissions=[]
+        permissions=[],
+            platformRole=platform_role_of(current_user),
+            platformPermissions=permission_list(current_user),
     )
 
 
