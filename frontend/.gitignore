@@ -44,3 +44,5 @@ pnpm-lock.yaml
 .next/
 # env
 .env*
+# Android APK is downloaded on the server during deploy
+public/downloads/

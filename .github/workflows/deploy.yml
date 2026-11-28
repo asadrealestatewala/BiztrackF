@@ -92,6 +92,7 @@ jobs:
             --exclude='.uv-cache/' \
             --exclude='node_modules/' \
             --exclude='.next/' \
+            --exclude='frontend/public/downloads/' \
             -e "ssh -o StrictHostKeyChecking=no" \
             ./ "${USER}@${HOST}:${TARGET}/"
 
@@ -223,6 +224,23 @@ jobs:
           ssh -o StrictHostKeyChecking=no "${USER}@${HOST}" "TARGET='${TARGET}' bash" << 'ENDSSH'
             set -euo pipefail
             cd "${TARGET}/frontend"
+            # Host the Android APK on our own server. The source URL lives in
+            # frontend/apk-download-url.txt; the APK is only downloaded again
+            # when that URL changes. Never fails the deploy.
+            APK_DIR="public/downloads"
+            APK_SRC="$(tr -d '[:space:]' < apk-download-url.txt 2>/dev/null || true)"
+            mkdir -p "${APK_DIR}"
+            if [ -n "${APK_SRC}" ] && [ "$(cat "${APK_DIR}/.apk-source" 2>/dev/null || true)" != "${APK_SRC}" ]; then
+              if curl -fsSL --retry 3 -o "${APK_DIR}/biztrack.apk.tmp" "${APK_SRC}" \
+                && [ "$(stat -c%s "${APK_DIR}/biztrack.apk.tmp")" -gt 1000000 ]; then
+                mv "${APK_DIR}/biztrack.apk.tmp" "${APK_DIR}/biztrack.apk"
+                echo "${APK_SRC}" > "${APK_DIR}/.apk-source"
+                echo "Android APK updated"
+              else
+                rm -f "${APK_DIR}/biztrack.apk.tmp"
+                echo "Warning: could not download Android APK; keeping existing file" >&2
+              fi
+            fi
             npm ci
             npm run build
             node scripts/prepare-standalone.js
