@@ -13,6 +13,27 @@ import StandardPlanDashboard from "../../components/dashboard/StandardPlanDashbo
 import { PLAN_TYPE_NGO } from "../../constants/planTypes";
 
 export default function DashboardPage() {
+  const router = useRouter();
+  const { user, loading: authLoading } = useAuth();
+  const isSuperAdmin = user?.userRole === "super_admin";
+
+  // A console owner (super_admin) belongs to no tenant, so there are no tenant
+  // permissions for PermissionGuard to find. Send them to the platform console
+  // before the guard can show its "Please log in" fallback.
+  useEffect(() => {
+    if (!authLoading && isSuperAdmin) {
+      router.replace("/admin/tenants");
+    }
+  }, [authLoading, isSuperAdmin, router]);
+
+  if (isSuperAdmin) {
+    return (
+      <div className="flex items-center justify-center h-64">
+        <Loader2 className="h-8 w-8 animate-spin text-gray-400" />
+      </div>
+    );
+  }
+
   return (
     <PermissionGuard
       fallback={<div>Please log in to access the dashboard</div>}
