@@ -25,6 +25,8 @@ class UserResponse(BaseModel):
     isActive: bool = True
     permissions: List[str] = []
     tenantLogoUrl: Optional[str] = None
+    platformRole: Optional[str] = None
+    platformPermissions: List[str] = []
 
     class Config:
         from_attributes = True

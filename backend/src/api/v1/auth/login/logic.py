@@ -1,3 +1,4 @@
+from .....core.platform_roles import platform_role_of, permission_list
 from datetime import timedelta
 
 from fastapi import HTTPException, status
@@ -76,7 +77,9 @@ async def login(credentials: LoginCredentials, db: Session):
             lastName=user.lastName,
             userRole=user.userRole,
             avatar=user.avatar,
-            permissions=[]
+            permissions=[],
+            platformRole=platform_role_of(user),
+            platformPermissions=permission_list(user),
         ),
         token=access_token,
         refresh_token=refresh_token,

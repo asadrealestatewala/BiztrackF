@@ -27,7 +27,7 @@ from ...models.common import TenantRole, SubscriptionStatus
 # Import the ledger seeding function from services
 from ...services.ledger_seeding import create_default_chart_of_accounts
 
-from ...api.dependencies import get_current_user, require_super_admin, require_tenant_admin_or_super_admin
+from ...api.dependencies import get_current_user, require_super_admin, require_platform_permission, require_tenant_admin_or_super_admin
 from ...services.rbac_service import RBACService
 from ...services.stripe_service import stripe_service
 from ...services.paypal_service import paypal_service
@@ -39,13 +39,13 @@ async def get_available_plans(db: Session = Depends(get_db)):
     plans = get_plans(db)
     return PlansResponse(plans=plans)
 
-@router.get("/plans/admin", response_model=PlansResponse, dependencies=[Depends(require_super_admin)])
+@router.get("/plans/admin", response_model=PlansResponse, dependencies=[Depends(require_platform_permission("billing.view"))])
 async def get_available_plans_admin(db: Session = Depends(get_db)):
     """Get all available subscription plans (admin only)"""
     plans = get_plans(db)
     return PlansResponse(plans=plans)
 
-@router.post("/subscribe", dependencies=[Depends(require_super_admin)])
+@router.post("/subscribe", dependencies=[Depends(require_platform_permission("billing.manage"))])
 async def subscribe_to_plan(
     req: SubscribeRequest,
     current_user = Depends(get_current_user),

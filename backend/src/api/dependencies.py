@@ -588,12 +588,26 @@ def require_owner_or_permission(permission: str):
     return checker
 
 def require_super_admin(current_user = Depends(get_current_user)):
-    if getattr(current_user, 'userRole', None) != 'super_admin':
+    """Platform owner only (staff with a limited platform role are refused)."""
+    from ..core.platform_roles import has_permission
+    if getattr(current_user, 'userRole', None) != 'super_admin' or not has_permission(current_user, None):
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail='Super admin privileges required.'
         )
     return current_user
+
+def require_platform_permission(permission: str):
+    """Platform staff whose role includes the given permission."""
+    def checker(current_user = Depends(get_current_user)):
+        from ..core.platform_roles import has_permission
+        if getattr(current_user, 'userRole', None) != 'super_admin' or not has_permission(current_user, permission):
+            raise HTTPException(
+                status_code=status.HTTP_403_FORBIDDEN,
+                detail='Your platform role does not allow this action.'
+            )
+        return current_user
+    return checker
 
 def require_tenant_admin_or_super_admin(
     current_user = Depends(get_current_user),
