@@ -49,18 +49,12 @@ def _get_supplier_name_map(db: Session, tenant_id: str, supplier_ids: List[str])
 def get_invoice_dashboard_data(db: Session, tenant_id: str) -> Dict[str, Any]:
     result = db.query(
         func.count(Invoice.id).label("total"),
-        func.sum(case([(Invoice.status == "draft", 1)], else_=0)).label("draft"),
-        func.sum(case([(Invoice.status == "sent", 1)], else_=0)).label("sent"),
-        func.sum(case([(Invoice.status == "paid", 1)], else_=0)).label("paid"),
-        func.sum(case([
-            (and_(Invoice.status.in_(["sent", "draft"]), Invoice.dueDate < datetime.utcnow()), 1)
-        ], else_=0)).label("overdue"),
-        func.sum(case([
-            (Invoice.status.in_(["sent", "paid"]), Invoice.total)
-        ], else_=0)).label("total_amount"),
-        func.sum(case([
-            (Invoice.status == "paid", Invoice.total)
-        ], else_=0)).label("paid_amount"),
+        func.sum(case((Invoice.status == "draft", 1), else_=0)).label("draft"),
+        func.sum(case((Invoice.status == "sent", 1), else_=0)).label("sent"),
+        func.sum(case((Invoice.status == "paid", 1), else_=0)).label("paid"),
+        func.sum(case((and_(Invoice.status.in_(["sent", "draft"]), Invoice.dueDate < datetime.utcnow()), 1), else_=0)).label("overdue"),
+        func.sum(case((Invoice.status.in_(["sent", "paid"]), Invoice.total), else_=0)).label("total_amount"),
+        func.sum(case((Invoice.status == "paid", Invoice.total), else_=0)).label("paid_amount"),
     ).filter(Invoice.tenant_id == tenant_id).first()
 
     total_amount = result.total_amount or 0

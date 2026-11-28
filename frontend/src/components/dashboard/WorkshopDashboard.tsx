@@ -110,6 +110,7 @@ interface WorkshopStats {
   totalJobCards?: number;
   activeJobCards?: number;
   completedJobCards?: number;
+  cancelledJobCards?: number;
   financials?: WorkshopFinancials;
   invoices?: WorkshopInvoices;
   purchaseOrders?: WorkshopPurchaseOrders;
@@ -304,7 +305,15 @@ export default function WorkshopDashboard({
   onNavigate,
 }: WorkshopDashboardProps) {
   const { formatCurrency } = useCurrency();
-  const productionEfficiency = stats.productionEfficiency ?? 0;
+  // Workshop metrics come from job cards (projects aren't used by workshops)
+  const totalJobCards = stats.totalJobCards ?? 0;
+  const completedJobCards = stats.completedJobCards ?? 0;
+  const activeJobCards = stats.activeJobCards ?? 0;
+  const liveJobCards = Math.max(totalJobCards - (stats.cancelledJobCards ?? 0), 0);
+  const jobCompletionRate =
+    liveJobCards > 0 ? Math.round((completedJobCards / liveJobCards) * 100) : 0;
+  const jobInProgressRate =
+    liveJobCards > 0 ? Math.round((activeJobCards / liveJobCards) * 100) : 0;
   const qualityIssues = stats.qualityIssues || 0;
   const [poHistoryOpen, setPoHistoryOpen] = useState(false);
   const [invoiceOverviewOpen, setInvoiceOverviewOpen] = useState(false);
@@ -391,12 +400,8 @@ export default function WorkshopDashboard({
   const hasRevenueAdjustment = manualAdjustments.revenue !== 0;
   const hasPoSpendAdjustment = manualAdjustments.poSpend !== 0;
 
-  const completionRate =
-    stats.totalProjects > 0
-      ? Math.round((stats.completedProjects / stats.totalProjects) * 100)
-      : 0;
-
-  const handleCreateProject = () => onNavigate("/projects");
+  const handleCreateJobCard = () =>
+    onNavigate("/workshop-management/job-cards?new=1");
   const handleAddInvestment = () => onNavigate("/ledger/investments");
 
   return (
@@ -412,18 +417,18 @@ export default function WorkshopDashboard({
                 Workshop Dashboard
               </h1>
               <p className="text-muted-foreground mt-1">
-                Real-time manufacturing operations & analytics
+                Job cards, invoices and purchase orders at a glance
               </p>
             </div>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button
-            onClick={handleCreateProject}
+            onClick={handleCreateJobCard}
             className="bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white shadow-lg shadow-indigo-500/50"
           >
             <Plus className="mr-2 h-4 w-4" />
-            New Project
+            New Job Card
           </Button>
         </div>
       </div>
@@ -541,7 +546,7 @@ export default function WorkshopDashboard({
         />
       </div>
 
-      {/* Project & operations stats */}
+      {/* Job card & operations stats */}
       <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
         <StatCard
           icon={<Activity className="h-5 w-5 text-indigo-600" />}
@@ -563,9 +568,9 @@ export default function WorkshopDashboard({
           icon={<Zap className="h-5 w-5 text-emerald-600" />}
           iconClass="bg-emerald-100"
           accent="bg-gradient-to-r from-emerald-500 to-green-400"
-          label="Efficiency"
-          value={`${productionEfficiency}%`}
-          sub={`Target: 90% • average progress ${stats.averageProgress}%`}
+          label="Completion Rate"
+          value={`${jobCompletionRate}%`}
+          sub="Completed of all non-cancelled job cards"
         />
         <StatCard
           icon={<Users className="h-5 w-5 text-purple-600" />}
@@ -792,31 +797,22 @@ export default function WorkshopDashboard({
             <CardContent className="space-y-4">
               <div className="space-y-3">
                 <div className="flex items-center justify-between">
-                  <span className="text-indigo-100">Overall Progress</span>
+                  <span className="text-indigo-100">Job Cards Completed</span>
                   <span className="font-bold text-lg">
-                    {stats.averageProgress}%
+                    {jobCompletionRate}%
                   </span>
                 </div>
                 <Progress
-                  value={stats.averageProgress}
+                  value={jobCompletionRate}
                   className="h-2 bg-indigo-400/30"
                 />
 
                 <div className="flex items-center justify-between pt-2 border-t border-indigo-400/30">
-                  <span className="text-indigo-100">This Week</span>
-                  <span className="font-bold">{productionEfficiency}%</span>
+                  <span className="text-indigo-100">Job Cards In Progress</span>
+                  <span className="font-bold">{jobInProgressRate}%</span>
                 </div>
                 <Progress
-                  value={productionEfficiency}
-                  className="h-2 bg-indigo-400/30"
-                />
-
-                <div className="flex items-center justify-between pt-2 border-t border-indigo-400/30">
-                  <span className="text-indigo-100">Completion Rate</span>
-                  <span className="font-bold">{completionRate}%</span>
-                </div>
-                <Progress
-                  value={completionRate}
+                  value={jobInProgressRate}
                   className="h-2 bg-indigo-400/30"
                 />
               </div>

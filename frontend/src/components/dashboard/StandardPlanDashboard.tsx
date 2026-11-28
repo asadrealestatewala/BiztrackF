@@ -20,6 +20,7 @@ interface DashboardStats extends Partial<AgencyStats> {
   productionEfficiency?: number;
   totalJobCards?: number;
   activeJobCards?: number;
+  cancelledJobCards?: number;
   completedJobCards?: number;
   financials?: DashboardData["financials"];
   invoices?: DashboardData["invoices"];
@@ -90,6 +91,7 @@ export default function StandardPlanDashboard({
           totalJobCards: dashboardData.jobCards?.stats.total ?? 0,
           activeJobCards: dashboardData.jobCards?.stats.in_progress ?? 0,
           completedJobCards: dashboardData.jobCards?.stats.completed ?? 0,
+          cancelledJobCards: dashboardData.jobCards?.stats.cancelled ?? 0,
           financials: dashboardData.financials,
           invoices: dashboardData.invoices,
           purchaseOrders: dashboardData.purchaseOrders,

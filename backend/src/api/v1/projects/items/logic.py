@@ -111,9 +111,9 @@ def get_project_stats(db: Session, tenant_id: str) -> Dict[str, Any]:
     # Single optimized query using CASE statements
     result = db.query(
         func.count(Project.id).label('total'),
-        func.sum(case([(Project.status.in_(["planning", "in_progress"]), 1)], else_=0)).label('active'),
-        func.sum(case([(Project.status == "completed", 1)], else_=0)).label('completed'),
-        func.sum(case([(Project.status == "on_hold", 1)], else_=0)).label('on_hold')
+        func.sum(case((Project.status.in_(["planning", "in_progress"]), 1), else_=0)).label('active'),
+        func.sum(case((Project.status == "completed", 1), else_=0)).label('completed'),
+        func.sum(case((Project.status == "on_hold", 1), else_=0)).label('on_hold')
     ).filter(Project.tenant_id == tenant_id).first()
     
     return {
