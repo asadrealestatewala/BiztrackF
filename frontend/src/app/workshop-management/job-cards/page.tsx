@@ -225,6 +225,19 @@ function JobCardsContent() {
     setDialogOpen(true);
   };
 
+  // Open the create dialog when arriving from the dashboard's "New Job Card"
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    if (params.get("new") === "1") {
+      openCreate();
+      params.delete("new");
+      const qs = params.toString();
+      window.history.replaceState(null, "", window.location.pathname + (qs ? `?${qs}` : ""));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const openEdit = (jc: JobCard) => {
     setSelectedJobCard(jc);
     setDialogMode("edit");
