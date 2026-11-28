@@ -18,3 +18,13 @@ class TenantDeleteRequest(BaseModel):
 class TenantUserPasswordReset(BaseModel):
     # Leave empty to have a random temporary password generated.
     new_password: Optional[str] = None
+
+
+class TenantAdminUserCreate(BaseModel):
+    email: str
+    userName: Optional[str] = None
+    firstName: Optional[str] = None
+    lastName: Optional[str] = None
+    role_id: str
+    # Leave empty to have a random temporary password generated.
+    password: Optional[str] = None

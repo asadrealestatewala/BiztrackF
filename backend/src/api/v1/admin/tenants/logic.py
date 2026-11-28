@@ -9,14 +9,14 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from .....models.platform import Tenant as TenantModel, User, Subscription, Plan
-from .....models.rbac import TenantUser
+from .....models.rbac import TenantUser, Role
 from .....models.crm import Customer
 from .....models.invoices import Invoice
 from .....models.projects import Project
 from .....config.audit_models import AuditLog
 from .....core.auth import get_password_hash
 from ..http_common import require_super_admin
-from .schemas import TenantStatusUpdate, TenantDeleteRequest, TenantStripeToggle, TenantUserPasswordReset
+from .schemas import TenantStatusUpdate, TenantDeleteRequest, TenantStripeToggle, TenantUserPasswordReset, TenantAdminUserCreate
 
 
 async def toggle_tenant_stripe(
@@ -635,4 +635,98 @@ async def reset_tenant_user_password(
         "message": "Password reset. Share the new password with the user securely.",
         "email": user.email,
         "newPassword": new_password,
+    }
+
+
+def _parse_tenant(tenant_id: str, db: Session):
+    try:
+        tenant_uuid = uuid.UUID(tenant_id)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid id")
+    tenant = db.query(TenantModel).filter(TenantModel.id == tenant_uuid).first()
+    if not tenant:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+    return tenant_uuid
+
+
+async def get_tenant_roles(tenant_id: str, db: Session, current_user):
+    """Roles the console owner can give a new user (owner role excluded)."""
+    require_super_admin(current_user)
+    tenant_uuid = _parse_tenant(tenant_id, db)
+    roles = (
+        db.query(Role)
+        .filter(Role.tenant_id == tenant_uuid, Role.isActive == True, Role.name != "owner")
+        .order_by(Role.display_name)
+        .all()
+    )
+    return [
+        {"id": str(r.id), "name": r.name, "displayName": r.display_name or r.name}
+        for r in roles
+    ]
+
+
+async def add_tenant_user(
+    tenant_id: str,
+    data: TenantAdminUserCreate,
+    request,
+    background_tasks,
+    db: Session,
+    current_user,
+):
+    """Console owner creates a new user inside a tenant."""
+    from ...rbac.tenant_users.logic import create_user_for_tenant
+    from .....models.user_models import UserCreate
+
+    require_super_admin(current_user)
+    tenant_uuid = _parse_tenant(tenant_id, db)
+
+    email = (data.email or "").strip().lower()
+    if not email:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Email is required")
+    generated = not data.password
+    password = data.password or _generate_temporary_password()
+    if len(password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 8 characters",
+        )
+
+    try:
+        user_create = UserCreate(
+            userName=(data.userName or "").strip() or email.split("@")[0],
+            email=email,
+            firstName=(data.firstName or "").strip() or None,
+            lastName=(data.lastName or "").strip() or None,
+            password=password,
+        )
+    except Exception:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Enter a valid email address")
+
+    created = create_user_for_tenant(
+        db, str(tenant_uuid), user_create, data.role_id, current_user, background_tasks
+    )
+
+    db.add(
+        AuditLog(
+            eventId=str(uuid.uuid4()),
+            eventType="admin_user_created",
+            severity="medium",
+            userId=current_user.id,
+            tenant_id=tenant_uuid,
+            resourceType="user",
+            resourceId=str(created.userId),
+            action="create_user",
+            details={"target_email": email, "role_id": data.role_id, "password_generated": generated},
+            ipAddress=request.client.host if request and request.client else None,
+            userAgent=request.headers.get("user-agent") if request else None,
+            success=True,
+        )
+    )
+    db.commit()
+
+    return {
+        "success": True,
+        "userId": created.userId,
+        "email": email,
+        "password": password if generated else None,
     }
