@@ -140,7 +140,7 @@ def bulk_mark_invoices_as_paid_endpoint(
                     )
                     if not sync_result["success"]:
                         errors.append(
-                            f"Inventory sync failed for invoice {invoice.invoiceNumber}: {sync_result.get('error', 'Unknown error')}"
+                            f"Inventory sync failed for invoice {invoice.invoiceNumber}: {'; '.join(sync_result.get('errors', [])) or sync_result.get('error', 'Unknown error')}"
                         )
                 except Exception as sync_error:
                     errors.append(f"Inventory sync error for invoice {invoice.invoiceNumber}: {str(sync_error)}")

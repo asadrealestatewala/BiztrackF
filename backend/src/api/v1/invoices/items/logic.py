@@ -527,6 +527,9 @@ def update_invoice_endpoint(
             except ValueError:
                 raise HTTPException(status_code=400, detail="Invalid date format")
 
+        converted_items = []
+        if "items" in update_data and not update_data["items"]:
+            invoice.items = []
         for field, value in update_data.items():
             if field == "items" and value:
                 converted_items = []
@@ -635,7 +638,7 @@ def update_invoice_endpoint(
             invoice.vatRate = totals["vatRate"]
             invoice.total = totals["total"]
 
-        if update_data.get("items"):
+        if "items" in update_data:
             from .....services.inventory_sync_service import InventorySyncService
 
             new_stock_items = [
@@ -646,20 +649,21 @@ def update_invoice_endpoint(
                 for item in converted_items
                 if item.get("productId")
             ]
-            if new_stock_items:
-                sync_service = InventorySyncService(db)
-                reconciliation = sync_service.reconcile_invoice_stock(
-                    invoice_id=invoice_id,
-                    tenant_id=tenant_id,
-                    user_id=str(current_user.id),
-                    new_items=new_stock_items,
+            # Always reconcile on an items edit, even when no product lines
+            # remain, so previously deducted stock is restored.
+            sync_service = InventorySyncService(db)
+            reconciliation = sync_service.reconcile_invoice_stock(
+                invoice_id=invoice_id,
+                tenant_id=tenant_id,
+                user_id=str(current_user.id),
+                new_items=new_stock_items,
+            )
+            if not reconciliation["success"]:
+                db.rollback()
+                raise HTTPException(
+                    status_code=400,
+                    detail="; ".join(reconciliation.get("errors", [])) or "Failed to reconcile stock",
                 )
-                if not reconciliation["success"]:
-                    db.rollback()
-                    raise HTTPException(
-                        status_code=400,
-                        detail="; ".join(reconciliation.get("errors", [])) or "Failed to reconcile stock",
-                    )
 
         invoice.updatedAt = datetime.utcnow()
         db.commit()

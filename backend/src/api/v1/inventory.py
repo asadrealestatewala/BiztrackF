@@ -876,15 +876,18 @@ def delete_purchase_order_endpoint(
 ):
     """Delete a purchase order"""
     try:
-        success = delete_purchase_order(order_id, db, str(tenant_context["tenant_id"]))
-        if not success:
-            raise HTTPException(status_code=404, detail="Purchase order not found")
+        # Reverse stock first so the reversal and the delete commit together
         InventorySyncService(db).reverse_purchase_order_stock(
             order_id, str(tenant_context["tenant_id"])
         )
+        success = delete_purchase_order(order_id, db, str(tenant_context["tenant_id"]))
+        if not success:
+            db.rollback()
+            raise HTTPException(status_code=404, detail="Purchase order not found")
         db.commit()
         return {"message": "Purchase order deleted successfully"}
     except ValueError as exc:
+        db.rollback()
         raise HTTPException(status_code=400, detail=str(exc))
 
 # Receiving Endpoints
