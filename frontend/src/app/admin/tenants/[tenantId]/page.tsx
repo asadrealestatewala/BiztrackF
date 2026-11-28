@@ -201,8 +201,7 @@ function TenantDetailsContent() {
       >(`/admin/tenants/${tenantId}/roles`);
       setAddUserRoles(roles || []);
       const def =
-        (roles || []).find((r) => r.name === "team_member") ||
-        (roles || [])[0];
+        (roles || []).find((r) => r.name !== "owner") || (roles || [])[0];
       if (def) setAddUserForm((f) => ({ ...f, role_id: def.id }));
     } catch (err: any) {
       setAddUserError(extractErrorMessage(err, "Failed to load roles"));
