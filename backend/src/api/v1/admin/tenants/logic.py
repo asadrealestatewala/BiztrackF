@@ -1,3 +1,6 @@
+import secrets
+import string
+import uuid
 from datetime import datetime
 from typing import Optional
 
@@ -10,8 +13,10 @@ from .....models.rbac import TenantUser
 from .....models.crm import Customer
 from .....models.invoices import Invoice
 from .....models.projects import Project
+from .....config.audit_models import AuditLog
+from .....core.auth import get_password_hash
 from ..http_common import require_super_admin
-from .schemas import TenantStatusUpdate, TenantDeleteRequest, TenantStripeToggle
+from .schemas import TenantStatusUpdate, TenantDeleteRequest, TenantStripeToggle, TenantUserPasswordReset
 
 
 async def toggle_tenant_stripe(
@@ -548,3 +553,86 @@ async def get_tenant_complete_details(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
             detail=f"Error fetching complete tenant details: {str(e)}"
         )
+
+
+def _generate_temporary_password(length: int = 14) -> str:
+    alphabet = string.ascii_letters + string.digits
+    while True:
+        pw = "".join(secrets.choice(alphabet) for _ in range(length))
+        if any(c.islower() for c in pw) and any(c.isupper() for c in pw) and any(c.isdigit() for c in pw):
+            return pw
+
+
+async def reset_tenant_user_password(
+    tenant_id: str,
+    user_id: str,
+    data: TenantUserPasswordReset,
+    request,
+    db: Session,
+    current_user,
+):
+    """Console owner sets (or generates) a new password for a tenant user.
+
+    Passwords are stored hashed, so the existing one can never be shown.
+    The new password is returned once and never stored in plain text or logged.
+    """
+    require_super_admin(current_user)
+
+    try:
+        tenant_uuid = uuid.UUID(tenant_id)
+        user_uuid = uuid.UUID(user_id)
+    except ValueError:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid id")
+
+    member = (
+        db.query(TenantUser)
+        .filter(TenantUser.tenant_id == tenant_uuid, TenantUser.userId == user_uuid)
+        .first()
+    )
+    user = db.query(User).filter(User.id == user_uuid).first() if member else None
+    if not user:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="User not found in this tenant")
+
+    if user.userRole == "super_admin":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Console owner accounts can't be reset from here",
+        )
+
+    generated = not data.new_password
+    new_password = data.new_password or _generate_temporary_password()
+    if len(new_password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Password must be at least 8 characters",
+        )
+
+    user.hashedPassword = get_password_hash(new_password)
+    user.updatedAt = datetime.utcnow()
+    db.add(
+        AuditLog(
+            eventId=str(uuid.uuid4()),
+            eventType="admin_password_reset",
+            severity="high",
+            userId=current_user.id,
+            tenant_id=tenant_uuid,
+            resourceType="user",
+            resourceId=str(user_uuid),
+            action="reset_password",
+            details={
+                "target_email": user.email,
+                "password_generated": generated,
+            },
+            ipAddress=request.client.host if request and request.client else None,
+            userAgent=request.headers.get("user-agent") if request else None,
+            success=True,
+        )
+    )
+    db.commit()
+
+    return {
+        "success": True,
+        "message": "Password reset. Share the new password with the user securely.",
+        "email": user.email,
+        "newPassword": new_password,
+    }

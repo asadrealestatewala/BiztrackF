@@ -1,10 +1,10 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, Query, Request
 from sqlalchemy.orm import Session
 from typing import Optional, List
 
 from .....config.database import get_db
 from .....api.dependencies import get_current_user
-from .schemas import TenantStatusUpdate, TenantDeleteRequest, TenantStripeToggle
+from .schemas import TenantStatusUpdate, TenantDeleteRequest, TenantStripeToggle, TenantUserPasswordReset
 from . import logic
 
 router = APIRouter()
@@ -68,3 +68,17 @@ async def get_tenant_complete_details(
     current_user=Depends(get_current_user),
 ):
     return await logic.get_tenant_complete_details(tenant_id, db, current_user)
+
+
+@router.post("/tenants/{tenant_id}/users/{user_id}/reset-password")
+async def reset_tenant_user_password(
+    tenant_id: str,
+    user_id: str,
+    data: TenantUserPasswordReset,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    return await logic.reset_tenant_user_password(
+        tenant_id, user_id, data, request, db, current_user
+    )

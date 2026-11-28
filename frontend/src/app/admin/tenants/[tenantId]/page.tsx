@@ -16,6 +16,7 @@ import {
   CardTitle,
 } from "@/src/components/ui/card";
 import { Button } from "@/src/components/ui/button";
+import { Input } from "@/src/components/ui/input";
 import { Badge } from "@/src/components/ui/badge";
 import {
   Tabs,
@@ -50,7 +51,10 @@ import {
   Plus,
   AlertTriangle,
   Loader2,
+  KeyRound,
+  Copy,
 } from "lucide-react";
+
 
 interface TenantDetails {
   tenant: {
@@ -160,6 +164,63 @@ function TenantDetailsContent() {
   const [showInvoiceDetails, setShowInvoiceDetails] = useState(false);
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [invoiceDetailsLoading, setInvoiceDetailsLoading] = useState(false);
+
+  // Reset user password dialog state
+  const [resetUser, setResetUser] = useState<{
+    id: string;
+    email: string;
+    name: string;
+  } | null>(null);
+  const [resetPasswordInput, setResetPasswordInput] = useState("");
+  const [resetResult, setResetResult] = useState<string | null>(null);
+  const [resetError, setResetError] = useState("");
+  const [resetLoading, setResetLoading] = useState(false);
+  const [resetCopied, setResetCopied] = useState(false);
+
+  const openResetPassword = (u: {
+    id: string;
+    email: string;
+    firstName: string;
+    lastName: string;
+  }) => {
+    setResetUser({
+      id: u.id,
+      email: u.email,
+      name: `${u.firstName || ""} ${u.lastName || ""}`.trim() || u.email,
+    });
+    setResetPasswordInput("");
+    setResetResult(null);
+    setResetError("");
+    setResetCopied(false);
+  };
+
+  const closeResetPassword = () => {
+    setResetUser(null);
+    setResetPasswordInput("");
+    setResetResult(null);
+    setResetError("");
+  };
+
+  const handleResetPassword = async () => {
+    if (!resetUser) return;
+    if (resetPasswordInput && resetPasswordInput.length < 8) {
+      setResetError("Password must be at least 8 characters");
+      return;
+    }
+    try {
+      setResetLoading(true);
+      setResetError("");
+      const res = await apiService.post<{ newPassword: string }>(
+        `/admin/tenants/${tenantId}/users/${resetUser.id}/reset-password`,
+        { new_password: resetPasswordInput || null },
+      );
+      setResetResult(res.newPassword);
+    } catch (err: any) {
+      setResetError(extractErrorMessage(err, "Failed to reset password"));
+    } finally {
+      setResetLoading(false);
+    }
+  };
 
   // Delete tenant modal state
   const [showDeleteTenantModal, setShowDeleteTenantModal] = useState(false);
@@ -671,6 +732,15 @@ function TenantDetailsContent() {
                         <Button
                           variant="outline"
                           size="sm"
+                          title="Reset password"
+                          onClick={() => openResetPassword(user)}
+                        >
+                          <KeyRound className="h-4 w-4 mr-2" />
+                          Reset password
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
                           onClick={() => handleDeleteUser(user.id)}
                           disabled={actionLoading === `delete-user-${user.id}`}
                         >
@@ -909,6 +979,78 @@ function TenantDetailsContent() {
             </Card>
           </TabsContent>
         </Tabs>
+
+        <Dialog
+          open={!!resetUser}
+          onOpenChange={(open) => {
+            if (!open) closeResetPassword();
+          }}
+        >
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Reset password</DialogTitle>
+              <DialogDescription>
+                {resetUser?.name} ({resetUser?.email})
+              </DialogDescription>
+            </DialogHeader>
+            {resetResult ? (
+              <div className="space-y-3">
+                <p className="text-sm">
+                  New password. It is shown only once, so copy it now and share
+                  it with the user securely.
+                </p>
+                <div className="flex items-center gap-2">
+                  <code className="flex-1 rounded border bg-gray-50 px-3 py-2 font-mono text-sm break-all">
+                    {resetResult}
+                  </code>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={async () => {
+                      try {
+                        await navigator.clipboard.writeText(resetResult);
+                        setResetCopied(true);
+                      } catch {}
+                    }}
+                  >
+                    <Copy className="h-4 w-4 mr-2" />
+                    {resetCopied ? "Copied" : "Copy"}
+                  </Button>
+                </div>
+                <DialogFooter>
+                  <Button onClick={closeResetPassword}>Done</Button>
+                </DialogFooter>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <p className="text-sm text-gray-600">
+                  Existing passwords are stored encrypted and can't be viewed.
+                  Set a new one below, or leave it empty to generate a random
+                  temporary password.
+                </p>
+                <Input
+                  type="text"
+                  autoComplete="off"
+                  placeholder="New password (min 8 characters), or leave empty"
+                  value={resetPasswordInput}
+                  onChange={(e) => setResetPasswordInput(e.target.value)}
+                />
+                {resetError && (
+                  <p className="text-sm text-red-600">{resetError}</p>
+                )}
+                <DialogFooter>
+                  <Button variant="outline" onClick={closeResetPassword}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleResetPassword} disabled={resetLoading}>
+                    {resetLoading ? "Resetting..." : "Reset password"}
+                  </Button>
+                </DialogFooter>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
       </div>
 
       {/* Delete Tenant Confirmation Modal */}
