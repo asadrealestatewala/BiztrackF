@@ -1,0 +1,60 @@
+name: Create console owner (manual, one-off)
+
+# Run by hand from the Actions tab. Creates or updates ONE console owner
+# login. Does not touch tenants or any other data, and does not run the seed.
+# Needs repo secrets: CONSOLE_OWNER_EMAIL, CONSOLE_OWNER_USERNAME, CONSOLE_OWNER_PASSWORD
+# (plus the existing SSH_PRIVATE_KEY).
+
+on:
+  workflow_dispatch:
+    inputs:
+      disable_default_admin:
+        description: "Also deactivate the public default login superadmin@system.com"
+        type: boolean
+        default: false
+
+jobs:
+  create:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check secrets
+        env:
+          E: ${{ secrets.CONSOLE_OWNER_EMAIL }}
+          U: ${{ secrets.CONSOLE_OWNER_USERNAME }}
+          P: ${{ secrets.CONSOLE_OWNER_PASSWORD }}
+        run: |
+          for v in E U P; do
+            if [ -z "${!v}" ]; then echo "::error::A CONSOLE_OWNER_* secret is missing"; exit 1; fi
+          done
+
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Create or update the console owner
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          CONSOLE_OWNER_EMAIL: ${{ secrets.CONSOLE_OWNER_EMAIL }}
+          CONSOLE_OWNER_USERNAME: ${{ secrets.CONSOLE_OWNER_USERNAME }}
+          CONSOLE_OWNER_PASSWORD: ${{ secrets.CONSOLE_OWNER_PASSWORD }}
+          DISABLE_DEFAULT: ${{ inputs.disable_default_admin }}
+        run: |
+          set -e
+          HOST="${SERVER_HOST:-81.17.101.93}"
+          USER="${SERVER_USER:-root}"
+          TARGET="${DEPLOY_PATH:-/opt/biztrack}"
+          ssh-keyscan -H "${HOST}" >> ~/.ssh/known_hosts 2>/dev/null || true
+          # Secrets go over stdin so they never appear in a command line.
+          printf '%s\n%s\n%s\n%s\n' "$CONSOLE_OWNER_EMAIL" "$CONSOLE_OWNER_USERNAME" "$CONSOLE_OWNER_PASSWORD" "$DISABLE_DEFAULT" |
+            ssh -o StrictHostKeyChecking=no "${USER}@${HOST}" "TARGET='${TARGET}' bash -c '
+              set -euo pipefail
+              export PATH=\$HOME/.local/bin:\$PATH
+              IFS= read -r CONSOLE_OWNER_EMAIL; IFS= read -r CONSOLE_OWNER_USERNAME
+              IFS= read -r CONSOLE_OWNER_PASSWORD; IFS= read -r DISABLE_DEFAULT_ADMIN
+              export CONSOLE_OWNER_EMAIL CONSOLE_OWNER_USERNAME CONSOLE_OWNER_PASSWORD DISABLE_DEFAULT_ADMIN
+              cd \"\$TARGET/backend\"
+              test -f scripts/create_console_owner.py || { echo \"Script not on server yet - merge the PR first\"; exit 1; }
+              uv run --no-sync python scripts/create_console_owner.py
+            '"
