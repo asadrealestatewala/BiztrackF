@@ -1,0 +1,85 @@
+name: Mobile app over-the-air update
+
+# Publishes JavaScript/screen changes in mobile/ to every installed BizTrack
+# Android app (EAS Update, channel "production"). Phones download the update
+# in the background and use it from the next time the app is opened.
+#
+# Needs one repository secret: EXPO_TOKEN (an Expo access token for the
+# asadzaman account). Without it this workflow does nothing.
+#
+# Native changes (mobile/package.json, app.json, eas.json, assets) can't be
+# sent over the air: they need a new APK build, so this workflow skips them.
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - 'mobile/**'
+  workflow_dispatch:
+
+concurrency:
+  group: mobile-ota
+  cancel-in-progress: false
+
+jobs:
+  publish-update:
+    runs-on: ubuntu-latest
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      # Baked into the update; must match the live server (same as eas.json "apk").
+      EXPO_PUBLIC_API_URL: https://biztrack.uk/api
+      EXPO_PUBLIC_WEB_APP_URL: https://biztrack.uk
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check Expo token
+        id: token
+        run: |
+          if [ -z "${EXPO_TOKEN}" ]; then
+            echo "::warning::EXPO_TOKEN secret is not set; skipping the over-the-air update."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Skip native changes
+        id: native
+        if: steps.token.outputs.ok == 'true'
+        run: |
+          BEFORE="${{ github.event.before }}"
+          if [ "${{ github.event_name }}" != "push" ] || [ -z "${BEFORE}" ] || [ "${BEFORE}" = "0000000000000000000000000000000000000000" ]; then
+            echo "native=false" >> "$GITHUB_OUTPUT"; exit 0
+          fi
+          CHANGED="$(git diff --name-only "${BEFORE}" "${{ github.sha }}" -- mobile/package.json mobile/package-lock.json mobile/app.json mobile/eas.json mobile/assets)"
+          if [ -n "${CHANGED}" ]; then
+            echo "::warning::Native app files changed (${CHANGED//$'\n'/, }). These need a new APK build, so no over-the-air update was sent."
+            echo "native=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "native=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Setup Node
+        if: steps.token.outputs.ok == 'true' && steps.native.outputs.native == 'false'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - name: Install dependencies
+        if: steps.token.outputs.ok == 'true' && steps.native.outputs.native == 'false'
+        working-directory: mobile
+        run: npm ci
+
+      - name: Publish update to installed apps
+        if: steps.token.outputs.ok == 'true' && steps.native.outputs.native == 'false'
+        working-directory: mobile
+        run: |
+          npx --yes eas-cli@latest update \
+            --channel production \
+            --message "$(git log -1 --pretty=%s)" \
+            --non-interactive
