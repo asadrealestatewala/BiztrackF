@@ -18,5 +18,6 @@ Bundle IDs: `com.biztrack.app` (iOS + Android). Change in `app.json` BEFORE the 
 - Installed apps (version 1.0.0, channel `production`) check for updates every time they open, download them in the background, and use them from the next launch.
 - Automatic: merging changes under `mobile/` to main runs `.github/workflows/mobile-ota.yml`, which publishes an update. It needs the repo secret `EXPO_TOKEN` (expo.dev > Account settings > Access tokens).
 - Manual: in `mobile/`: `EXPO_PUBLIC_API_URL=https://biztrack.uk/api EXPO_PUBLIC_WEB_APP_URL=https://biztrack.uk npx eas-cli update --channel production --message "what changed"`. Always set both URLs, or the update points the app at localhost.
-- Only JavaScript/screen changes go over the air. New native packages, permissions, app icon/name or `app.json` changes need a new APK; bump `version` in app.json for those so old installs don't receive an incompatible update.
+- In-app logo: the app loads https://biztrack.uk/biztrack-logo.png (falls back to the bundled copy offline). Replace `frontend/public/biztrack-logo.png` and merge, and every phone shows the new logo with no app update at all.
+- JavaScript/screen changes and in-app images go over the air. New native packages, permissions, the home-screen icon/splash/app name or `app.json` changes need a new APK (or a Play Store update, which installs automatically); bump `version` in app.json for those so old installs don't receive an incompatible update.
 - Undo a bad update: `npx eas-cli update:rollback` (or republish the previous commit).

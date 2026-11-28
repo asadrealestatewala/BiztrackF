@@ -7,8 +7,10 @@ name: Mobile app over-the-air update
 # Needs one repository secret: EXPO_TOKEN (an Expo access token for the
 # asadzaman account). Without it this workflow does nothing.
 #
-# Native changes (mobile/package.json, app.json, eas.json, assets) can't be
-# sent over the air: they need a new APK build, so this workflow skips them.
+# Native changes (mobile/package.json, app.json, eas.json, and the home-screen
+# icon / splash images) can't be sent over the air: they need a new APK or a
+# Play Store update, so this workflow skips them. Other images (e.g. the
+# in-app logo) do go over the air.
 
 on:
   push:
@@ -54,7 +56,7 @@ jobs:
           if [ "${{ github.event_name }}" != "push" ] || [ -z "${BEFORE}" ] || [ "${BEFORE}" = "0000000000000000000000000000000000000000" ]; then
             echo "native=false" >> "$GITHUB_OUTPUT"; exit 0
           fi
-          CHANGED="$(git diff --name-only "${BEFORE}" "${{ github.sha }}" -- mobile/package.json mobile/package-lock.json mobile/app.json mobile/eas.json mobile/assets)"
+          CHANGED="$(git diff --name-only "${BEFORE}" "${{ github.sha }}" -- mobile/package.json mobile/package-lock.json mobile/app.json mobile/eas.json mobile/assets/icon.png mobile/assets/adaptive-icon.png mobile/assets/splash-icon.png)"
           if [ -n "${CHANGED}" ]; then
             echo "::warning::Native app files changed (${CHANGED//$'\n'/, }). These need a new APK build, so no over-the-air update was sent."
             echo "native=true" >> "$GITHUB_OUTPUT"

@@ -1,6 +1,14 @@
+import { useState } from 'react';
 import { Image, Text, View, type ImageStyle, type StyleProp, type ViewStyle } from 'react-native';
 
-const logoSource = require('../../../assets/biztrack-logo.png');
+// Bundled copy, used offline or if the server logo can't load.
+const bundledLogo = require('../../../assets/biztrack-logo.png');
+
+// The live logo comes from the website (frontend/public/biztrack-logo.png),
+// so replacing that file updates the logo in every installed app with no
+// reinstall. The server sends it with max-age=0, so phones re-check it.
+const WEB_APP_URL = (process.env.EXPO_PUBLIC_WEB_APP_URL || '').replace(/\/+$/, '');
+const remoteLogoUri = WEB_APP_URL ? `${WEB_APP_URL}/biztrack-logo.png` : '';
 
 const LOGO_ASPECT = 671 / 503;
 
@@ -28,15 +36,32 @@ export function BizTrackLogo({
 }: BizTrackLogoProps) {
   const height = HEIGHTS[size];
   const width = Math.round(height * LOGO_ASPECT);
+  const [remoteLoaded, setRemoteLoaded] = useState(false);
+  const [remoteFailed, setRemoteFailed] = useState(false);
+  const useRemote = !!remoteLogoUri && !remoteFailed;
 
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, style]}>
-      <Image
-        source={logoSource}
-        style={[{ width, height }, imageStyle]}
-        resizeMode="contain"
-        accessibilityLabel="BizTrack"
-      />
+      <View style={{ width, height }}>
+        {!(useRemote && remoteLoaded) ? (
+          <Image
+            source={bundledLogo}
+            style={[{ position: 'absolute', width, height }, imageStyle]}
+            resizeMode="contain"
+            accessibilityLabel={useRemote ? undefined : 'BizTrack'}
+          />
+        ) : null}
+        {useRemote ? (
+          <Image
+            source={{ uri: remoteLogoUri }}
+            style={[{ position: 'absolute', width, height, opacity: remoteLoaded ? 1 : 0 }, imageStyle]}
+            resizeMode="contain"
+            accessibilityLabel="BizTrack"
+            onLoad={() => setRemoteLoaded(true)}
+            onError={() => setRemoteFailed(true)}
+          />
+        ) : null}
+      </View>
       {showText ? (
         <Text className="text-xl font-bold text-slate-900">BizTrack</Text>
       ) : null}
