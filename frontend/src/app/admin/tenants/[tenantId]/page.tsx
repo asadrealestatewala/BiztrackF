@@ -165,6 +165,82 @@ function TenantDetailsContent() {
   const [selectedInvoice, setSelectedInvoice] = useState<Invoice | null>(null);
   const [invoiceDetailsLoading, setInvoiceDetailsLoading] = useState(false);
 
+  // Add user dialog state
+  const [showAddUser, setShowAddUser] = useState(false);
+  const [addUserRoles, setAddUserRoles] = useState<
+    Array<{ id: string; name: string; displayName: string }>
+  >([]);
+  const [addUserForm, setAddUserForm] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    role_id: "",
+    password: "",
+  });
+  const [addUserError, setAddUserError] = useState("");
+  const [addUserLoading, setAddUserLoading] = useState(false);
+  const [addUserResult, setAddUserResult] = useState<{
+    email: string;
+    password: string | null;
+  } | null>(null);
+
+  const openAddUser = async () => {
+    setAddUserForm({
+      firstName: "",
+      lastName: "",
+      email: "",
+      role_id: "",
+      password: "",
+    });
+    setAddUserError("");
+    setAddUserResult(null);
+    setShowAddUser(true);
+    try {
+      const roles = await apiService.get<
+        Array<{ id: string; name: string; displayName: string }>
+      >(`/admin/tenants/${tenantId}/roles`);
+      setAddUserRoles(roles || []);
+      const def =
+        (roles || []).find((r) => r.name === "team_member") ||
+        (roles || [])[0];
+      if (def) setAddUserForm((f) => ({ ...f, role_id: def.id }));
+    } catch (err: any) {
+      setAddUserError(extractErrorMessage(err, "Failed to load roles"));
+    }
+  };
+
+  const handleAddUser = async () => {
+    if (!addUserForm.email.trim()) {
+      setAddUserError("Email is required");
+      return;
+    }
+    if (!addUserForm.role_id) {
+      setAddUserError("Choose a role");
+      return;
+    }
+    if (addUserForm.password && addUserForm.password.length < 8) {
+      setAddUserError("Password must be at least 8 characters");
+      return;
+    }
+    try {
+      setAddUserLoading(true);
+      setAddUserError("");
+      const res = await apiService.post<{
+        email: string;
+        password: string | null;
+      }>(`/admin/tenants/${tenantId}/users`, {
+        ...addUserForm,
+        password: addUserForm.password || null,
+      });
+      setAddUserResult({ email: res.email, password: res.password });
+      await fetchTenantDetails();
+    } catch (err: any) {
+      setAddUserError(extractErrorMessage(err, "Failed to add user"));
+    } finally {
+      setAddUserLoading(false);
+    }
+  };
+
   // Reset user password dialog state
   const [resetUser, setResetUser] = useState<{
     id: string;
@@ -697,7 +773,7 @@ function TenantDetailsContent() {
                     <Users className="h-5 w-5" />
                     Users ({tenantDetails.users.length})
                   </span>
-                  <Button variant="outline" size="sm">
+                  <Button variant="outline" size="sm" onClick={openAddUser}>
                     <UserPlus className="h-4 w-4 mr-2" />
                     Add User
                   </Button>
@@ -979,6 +1055,127 @@ function TenantDetailsContent() {
             </Card>
           </TabsContent>
         </Tabs>
+
+        <Dialog open={showAddUser} onOpenChange={setShowAddUser}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Add user</DialogTitle>
+              <DialogDescription>
+                Create a new login for {tenantDetails.tenant.name}.
+              </DialogDescription>
+            </DialogHeader>
+            {addUserResult ? (
+              <div className="space-y-3">
+                <p className="text-sm">
+                  {addUserResult.email} has been added.
+                </p>
+                {addUserResult.password && (
+                  <>
+                    <p className="text-sm">
+                      Temporary password. It is shown only once, so copy it now
+                      and share it with the user securely.
+                    </p>
+                    <code className="block rounded border bg-gray-50 px-3 py-2 font-mono text-sm break-all">
+                      {addUserResult.password}
+                    </code>
+                  </>
+                )}
+                <DialogFooter>
+                  <Button onClick={() => setShowAddUser(false)}>Done</Button>
+                </DialogFooter>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="space-y-1">
+                    <label className="text-sm font-medium" htmlFor="au-first">
+                      First name
+                    </label>
+                    <Input
+                      id="au-first"
+                      value={addUserForm.firstName}
+                      onChange={(e) =>
+                        setAddUserForm({ ...addUserForm, firstName: e.target.value })
+                      }
+                    />
+                  </div>
+                  <div className="space-y-1">
+                    <label className="text-sm font-medium" htmlFor="au-last">
+                      Last name
+                    </label>
+                    <Input
+                      id="au-last"
+                      value={addUserForm.lastName}
+                      onChange={(e) =>
+                        setAddUserForm({ ...addUserForm, lastName: e.target.value })
+                      }
+                    />
+                  </div>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-sm font-medium" htmlFor="au-email">
+                    Email
+                  </label>
+                  <Input
+                    id="au-email"
+                    type="email"
+                    value={addUserForm.email}
+                    onChange={(e) =>
+                      setAddUserForm({ ...addUserForm, email: e.target.value })
+                    }
+                  />
+                </div>
+                <div className="space-y-1">
+                  <label className="text-sm font-medium" htmlFor="au-role">
+                    Role
+                  </label>
+                  <select
+                    id="au-role"
+                    className="w-full rounded-md border px-3 py-2 text-sm bg-white"
+                    value={addUserForm.role_id}
+                    onChange={(e) =>
+                      setAddUserForm({ ...addUserForm, role_id: e.target.value })
+                    }
+                  >
+                    <option value="">Choose a role</option>
+                    {addUserRoles.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.displayName}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="space-y-1">
+                  <label className="text-sm font-medium" htmlFor="au-pass">
+                    Password
+                  </label>
+                  <Input
+                    id="au-pass"
+                    type="text"
+                    autoComplete="off"
+                    placeholder="Min 8 characters, or leave empty to generate"
+                    value={addUserForm.password}
+                    onChange={(e) =>
+                      setAddUserForm({ ...addUserForm, password: e.target.value })
+                    }
+                  />
+                </div>
+                {addUserError && (
+                  <p className="text-sm text-red-600">{addUserError}</p>
+                )}
+                <DialogFooter>
+                  <Button variant="outline" onClick={() => setShowAddUser(false)}>
+                    Cancel
+                  </Button>
+                  <Button onClick={handleAddUser} disabled={addUserLoading}>
+                    {addUserLoading ? "Adding..." : "Add user"}
+                  </Button>
+                </DialogFooter>
+              </div>
+            )}
+          </DialogContent>
+        </Dialog>
+
 
         <Dialog
           open={!!resetUser}
