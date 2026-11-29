@@ -26,6 +26,8 @@ type BizTrackLogoProps = {
   showText?: boolean;
   style?: StyleProp<ViewStyle>;
   imageStyle?: StyleProp<ImageStyle>;
+  /** Workspace's own logo; when set it replaces the BizTrack logo. */
+  workspaceLogoUri?: string | null;
 };
 
 export function BizTrackLogo({
@@ -33,12 +35,28 @@ export function BizTrackLogo({
   showText = false,
   style,
   imageStyle,
+  workspaceLogoUri,
 }: BizTrackLogoProps) {
   const height = HEIGHTS[size];
   const width = Math.round(height * LOGO_ASPECT);
   const [remoteLoaded, setRemoteLoaded] = useState(false);
   const [remoteFailed, setRemoteFailed] = useState(false);
   const useRemote = !!remoteLogoUri && !remoteFailed;
+  const [workspaceFailed, setWorkspaceFailed] = useState(false);
+
+  if (workspaceLogoUri && !workspaceFailed) {
+    return (
+      <View style={[{ flexDirection: 'row', alignItems: 'center' }, style]}>
+        <Image
+          source={{ uri: workspaceLogoUri }}
+          style={[{ width: width * 1.6, height }, imageStyle]}
+          resizeMode="contain"
+          accessibilityLabel="Workspace logo"
+          onError={() => setWorkspaceFailed(true)}
+        />
+      </View>
+    );
+  }
 
   return (
     <View style={[{ flexDirection: 'row', alignItems: 'center', gap: 10 }, style]}>

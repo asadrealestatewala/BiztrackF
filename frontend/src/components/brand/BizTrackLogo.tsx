@@ -1,8 +1,10 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/src/lib/utils";
+import { useTenantLogo } from "@/src/hooks/useTenantLogo";
 
 const LOGO_ASPECT = 671 / 503;
 
@@ -21,6 +23,8 @@ interface BizTrackLogoProps {
   showText?: boolean;
   className?: string;
   href?: string;
+  /** Show the workspace's own logo when the tenant has set one. */
+  useWorkspaceLogo?: boolean;
 }
 
 export function BizTrackLogo({
@@ -29,12 +33,29 @@ export function BizTrackLogo({
   showText = false,
   className,
   href,
+  useWorkspaceLogo = false,
 }: BizTrackLogoProps) {
+  const tenantLogo = useTenantLogo(useWorkspaceLogo);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => setFailedSrc(null), [tenantLogo]);
+  const custom =
+    useWorkspaceLogo && variant === "full" && tenantLogo !== failedSrc
+      ? tenantLogo
+      : null;
   const height = HEIGHTS[size];
   const src = variant === "icon" ? "/biztrack-icon.png" : "/biztrack-logo.png";
   const width = variant === "icon" ? height : Math.round(height * LOGO_ASPECT);
 
-  const image = (
+  const image = custom ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img
+      src={custom}
+      alt="Workspace logo"
+      style={{ height, maxWidth: width * 1.6 }}
+      className="object-contain"
+      onError={() => setFailedSrc(custom)}
+    />
+  ) : (
     <Image
       src={src}
       alt="BizTrack"

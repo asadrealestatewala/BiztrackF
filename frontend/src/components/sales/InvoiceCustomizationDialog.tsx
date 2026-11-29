@@ -24,6 +24,10 @@ import {
 } from "../../models/sales/InvoiceCustomization";
 import InvoiceCustomizationService from "../../services/InvoiceCustomizationService";
 import FileUploadService from "../../services/FileUploadService";
+import {
+  announceTenantLogo,
+  readStoredTenantLogo,
+} from "@/src/hooks/useTenantLogo";
 import { FileUpload } from "../ui/file-upload";
 import { toast } from "sonner";
 
@@ -169,6 +173,8 @@ export function InvoiceCustomizationDialog({
       }
 
       const response = await FileUploadService.uploadLogo(file);
+      // The upload also becomes the workspace logo (sidebar, mobile app).
+      announceTenantLogo(response.file_url);
 
       setFormData((prev) => ({
         ...prev,
@@ -196,7 +202,14 @@ export function InvoiceCustomizationDialog({
 
         if (s3Key) {
           try {
-            await FileUploadService.deleteFile(s3Key);
+            if (currentLogoUrl === readStoredTenantLogo()) {
+              // Same file as the workspace logo: clear it there too,
+              // so the sidebar doesn't point at a deleted image.
+              await FileUploadService.deleteLogo();
+              announceTenantLogo(null);
+            } else {
+              await FileUploadService.deleteFile(s3Key);
+            }
           } catch (deleteError) {
             console.error("Failed to delete logo from S3:", deleteError);
           }

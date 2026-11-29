@@ -18,7 +18,7 @@ export function SidebarHeader({
       }
     >
       <div className="flex items-center justify-center">
-        <BizTrackLogo size={collapsed ? "sm" : "md"} href="/dashboard" />
+        <BizTrackLogo size={collapsed ? "sm" : "md"} href="/dashboard" useWorkspaceLogo />
       </div>
       {planLabel && (
         <div className="mt-2 text-center">

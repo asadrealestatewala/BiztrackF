@@ -10,12 +10,16 @@ import motBookingService from "@/src/services/MotBookingService";
 
 function TenantMotBookContent({ tenantDomain }: { tenantDomain: string }) {
   const [available, setAvailable] = useState<boolean | null>(null);
+  const [tenantLogoUrl, setTenantLogoUrl] = useState<string | null>(null);
   const wizard = useMotBookingWizard({ tenantDomain });
 
   useEffect(() => {
     motBookingService
       .getPublicSettings(tenantDomain)
-      .then(() => setAvailable(true))
+      .then((settings) => {
+        setTenantLogoUrl(settings?.tenant_logo_url || null);
+        setAvailable(true);
+      })
       .catch(() => setAvailable(false));
   }, [tenantDomain]);
 
@@ -42,7 +46,10 @@ function TenantMotBookContent({ tenantDomain }: { tenantDomain: string }) {
   }
 
   return (
-    <MotPublicLayout tenantName={wizard.tenantName || tenantDomain}>
+    <MotPublicLayout
+      tenantName={wizard.tenantName || tenantDomain}
+      tenantLogoUrl={tenantLogoUrl}
+    >
       <MotBookingWizardShell wizard={wizard} />
     </MotPublicLayout>
   );

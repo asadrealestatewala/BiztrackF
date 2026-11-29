@@ -94,7 +94,16 @@ def _company_header(db: Session, tenant_id: str, styles: Dict) -> List:
     except Exception:
         customization = None
 
-    logo = load_company_logo(getattr(customization, "company_logo_url", None) if customization else None)
+    logo_url = getattr(customization, "company_logo_url", None) if customization else None
+    if not logo_url:
+        # Fall back to the workspace logo set in Settings.
+        try:
+            from ...config.core_models import Tenant
+            tenant = db.query(Tenant).filter(Tenant.id == tenant_id).first()
+            logo_url = tenant.logo_url if tenant else None
+        except Exception:
+            logo_url = None
+    logo = load_company_logo(logo_url)
 
     company_name = (getattr(customization, "company_name", None) if customization else None) or "Your Company"
     company_address = getattr(customization, "company_address", None) if customization else None
