@@ -41,6 +41,11 @@ class TenantWhatsAppSettings(Base):
     mot_cancellation_template = Column(String(255), nullable=True)
     mot_expired_template = Column(String(255), nullable=True)
     job_card_template = Column(String(255), nullable=True)
+    # Secret part of this workspace's incoming-message webhook URL.
+    webhook_token = Column(String(64), nullable=True, unique=True, index=True)
+    # Optional BotLinkd HMAC signing secret (encrypted).
+    webhook_secret_encrypted = Column(Text, nullable=True)
+    last_inbound_at = Column(DateTime, nullable=True)
     last_test_at = Column(DateTime, nullable=True)
     last_test_ok = Column(Boolean, nullable=True)
     last_test_error = Column(Text, nullable=True)

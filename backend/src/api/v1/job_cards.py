@@ -44,6 +44,7 @@ def _send_customer_whatsapp(jc, subject: str = "created", db: Optional[Session] 
             template=template,
             language=whatsapp_service.language,
             body_params=params,
+            kind="job_card",
         )
         if not success and error:
             import logging
@@ -252,7 +253,9 @@ def send_job_card_whatsapp(
     from ...services.whatsapp_messages import build_job_card_message
 
     body = message or build_job_card_message(jc, subject="status")
-    success, provider_status, error = get_whatsapp_service(db, tenant_id).send_message(jc.customer_phone, body)
+    success, provider_status, error = get_whatsapp_service(db, tenant_id).send_message(
+        jc.customer_phone, body, kind="job_card"
+    )
     if not success:
         raise HTTPException(status_code=502, detail=error or "WhatsApp send failed")
     return {

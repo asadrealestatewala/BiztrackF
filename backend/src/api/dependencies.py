@@ -103,6 +103,8 @@ RESOURCE_PATH_MAP = {
     "/pos/reports": "pos:reports",
     "/mot/bookings": "mot:bookings",
     "/mot/settings": "mot:settings",
+    "/whatsapp/conversations": "crm:whatsapp_inbox",
+    "/whatsapp/broadcasts": "crm:whatsapp_broadcasts",
     "/hrm/employees": "hrm:employees",
     "/hrm/jobs": "hrm:jobs",
     "/hrm/reviews": "hrm:reviews",

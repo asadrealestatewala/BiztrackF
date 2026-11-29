@@ -348,12 +348,13 @@ async def send_mot_booking_whatsapp(
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Booking has no WhatsApp number")
 
     if message:
-        success, provider_status, error = whatsapp_service.send_message(target, message)
+        success, provider_status, error = whatsapp_service.send_message(target, message, kind="mot")
     else:
         success, provider_status, error = whatsapp_service.send_template_message(
             target,
             template=whatsapp_service.template_name("mot_confirmation"),
             language=whatsapp_service.language,
+            kind="mot",
         )
     if not success:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=error or "WhatsApp send failed")

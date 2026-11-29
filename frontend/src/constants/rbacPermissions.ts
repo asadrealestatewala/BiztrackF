@@ -36,6 +36,11 @@ export const RBAC_PERMISSION_MODULES: PermissionModule[] = [
       { label: "Leads", permissions: crud("crm:leads") },
       { label: "Opportunities", permissions: crud("crm:opportunities") },
       { label: "Activities", permissions: crud("crm:activities") },
+      { label: "WhatsApp Inbox", permissions: crud("crm:whatsapp_inbox") },
+      {
+        label: "WhatsApp Broadcasts",
+        permissions: crud("crm:whatsapp_broadcasts"),
+      },
     ],
   },
   {
@@ -265,6 +270,7 @@ export const SIDEBAR_PATH_PERMISSIONS: Record<string, string> = {
   "/crm/companies": "crm:companies:view",
   "/crm/contacts": "crm:contacts:view",
   "/crm/leads": "crm:leads:view",
+  "/whatsapp": "crm:whatsapp_inbox:view",
   "/crm/opportunities": "crm:opportunities:view",
   "/sales/quotes": "sales:quotes:view",
   "/sales/contracts": "sales:contracts:view",

@@ -1179,7 +1179,7 @@ Generated on {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}"""
         from ...services.whatsapp_service import get_whatsapp_service
         success, provider_status, error = get_whatsapp_service(
             db, tenant_context["tenant_id"]
-        ).send_message(cleaned_phone, message)
+        ).send_message(cleaned_phone, message, kind="report")
 
         if not success:
             raise HTTPException(status_code=502, detail=error or "Failed to send WhatsApp message")

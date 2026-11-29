@@ -295,6 +295,7 @@ def _send_confirmation_whatsapp(db: Session, booking: MotBooking, branding: Dict
             phone,
             template=template,
             language=whatsapp_service.language,
+            kind="mot",
         )
         if not success and error:
             logger.warning("MOT WhatsApp template confirmation failed for %s via %s: %s", booking.id, template, error)
@@ -486,6 +487,7 @@ def _send_due_reminder_whatsapp(
             phone,
             template=template,
             language=whatsapp_service.language,
+            kind="mot",
             body_params=params,
         )
         if not success and error:
@@ -514,6 +516,7 @@ def _send_cancellation_whatsapp(db: Session, booking: MotBooking, branding: Dict
             phone,
             template=template,
             language=whatsapp_service.language,
+            kind="mot",
             body_params=params,
         )
         if not success and error:
@@ -547,6 +550,7 @@ def _send_expired_whatsapp(db: Session, booking: MotBooking, branding: Dict[str,
             phone,
             template=template,
             language=whatsapp_service.language,
+            kind="mot",
             body_params=params,
         )
         if not success and error:

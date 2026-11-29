@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { Button } from "@/src/components/ui/button";
 import { Badge } from "@/src/components/ui/badge";
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, MessageCircle } from "lucide-react";
 import { Lead, PIPELINE_LABELS } from "@/src/models/crm";
 
 type Props = {
@@ -28,6 +28,22 @@ export function LeadDetailHeader({ lead }: Props) {
         {PIPELINE_LABELS[lead.pipelineStage || "new_lead"] ||
           lead.pipelineStage}
       </Badge>
+      {(lead.phone || lead.workPhone || lead.homePhone) && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="ml-auto gap-1.5"
+          onClick={() =>
+            router.push(
+              `/whatsapp?phone=${encodeURIComponent(
+                (lead.phone || lead.workPhone || lead.homePhone) as string,
+              )}`,
+            )
+          }
+        >
+          <MessageCircle className="h-4 w-4" /> WhatsApp
+        </Button>
+      )}
     </div>
   );
 }

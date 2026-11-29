@@ -20,6 +20,9 @@ export interface WhatsAppSettings {
   last_test_ok: boolean | null;
   last_test_error: string | null;
   updated_at: string | null;
+  webhook_url: string | null;
+  has_webhook_secret: boolean;
+  last_inbound_at: string | null;
   active_source: WhatsAppSource;
   server_fallback_available: boolean;
 }
@@ -35,6 +38,7 @@ export interface WhatsAppSettingsUpdate {
   mot_cancellation_template?: string;
   mot_expired_template?: string;
   job_card_template?: string;
+  webhook_secret?: string;
 }
 
 export interface WhatsAppTestResult {
@@ -53,6 +57,10 @@ class WhatsAppSettingsService {
 
   updateSettings(data: WhatsAppSettingsUpdate): Promise<WhatsAppSettings> {
     return apiService.put(`${this.baseUrl}/settings`, data);
+  }
+
+  regenerateWebhook(): Promise<WhatsAppSettings> {
+    return apiService.post(`${this.baseUrl}/settings/webhook/regenerate`);
   }
 
   disconnect(): Promise<WhatsAppSettings> {

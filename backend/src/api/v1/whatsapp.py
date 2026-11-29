@@ -33,6 +33,8 @@ class WhatsAppSettingsUpdate(BaseModel):
     mot_cancellation_template: Optional[str] = Field(None, max_length=255)
     mot_expired_template: Optional[str] = Field(None, max_length=255)
     job_card_template: Optional[str] = Field(None, max_length=255)
+    # Optional BotLinkd webhook signing secret (write-only). "" clears it.
+    webhook_secret: Optional[str] = Field(None, max_length=500)
 
 
 class WhatsAppTestRequest(BaseModel):
@@ -55,6 +57,26 @@ def _tenant_id(tenant_context: dict) -> str:
     if not tenant_context:
         raise HTTPException(status_code=400, detail="Tenant context required")
     return str(tenant_context["tenant_id"])
+
+
+def _webhook_url(token: Optional[str]) -> Optional[str]:
+    import os
+
+    if not token:
+        return None
+    base = (os.getenv("PUBLIC_API_URL") or "").strip().rstrip("/")
+    if not base:
+        from ...services.invoice_share import get_share_base_url
+
+        base = get_share_base_url() + "/api"
+    return f"{base}/public/whatsapp/webhook/{token}"
+
+
+def _ensure_webhook_token(row) -> None:
+    import secrets
+
+    if not row.webhook_token:
+        row.webhook_token = secrets.token_urlsafe(32)
 
 
 def _settings_response(row) -> dict:
@@ -80,6 +102,9 @@ def _settings_response(row) -> dict:
         "last_test_ok": None,
         "last_test_error": None,
         "updated_at": None,
+        "webhook_url": None,
+        "has_webhook_secret": False,
+        "last_inbound_at": None,
         **{field: None for field in _TEXT_FIELDS},
     }
     if row is not None:
@@ -97,6 +122,9 @@ def _settings_response(row) -> dict:
                 "last_test_ok": row.last_test_ok,
                 "last_test_error": row.last_test_error,
                 "updated_at": row.updated_at.isoformat() if row.updated_at else None,
+                "webhook_url": _webhook_url(row.webhook_token),
+                "has_webhook_secret": bool(row.webhook_secret_encrypted),
+                "last_inbound_at": row.last_inbound_at.isoformat() if row.last_inbound_at else None,
                 **{field: getattr(row, field) for field in _TEXT_FIELDS},
             }
         )
@@ -163,6 +191,10 @@ def update_whatsapp_settings(
             setattr(row, field, value or None)
     if fields.get("is_enabled") is not None:
         row.is_enabled = bool(fields["is_enabled"])
+    if "webhook_secret" in fields and fields["webhook_secret"] is not None:
+        secret = fields["webhook_secret"].strip()
+        row.webhook_secret_encrypted = encrypt_secret(secret) if secret else None
+    _ensure_webhook_token(row)
 
     if row.is_enabled and not (row.app_key_encrypted and row.auth_key_encrypted):
         raise HTTPException(
@@ -174,6 +206,30 @@ def update_whatsapp_settings(
         row.last_test_ok = None
         row.last_test_error = None
 
+    row.updated_at = datetime.utcnow()
+    db.commit()
+    db.refresh(row)
+    return _settings_response(row)
+
+
+@router.post("/settings/webhook/regenerate")
+def regenerate_webhook_url(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(require_tenant_admin_or_super_admin),
+    tenant_context: dict = Depends(get_tenant_context),
+):
+    """Issue a new incoming-message URL. The old one stops working."""
+    import secrets
+
+    from ...models.tenant_whatsapp_settings import TenantWhatsAppSettings
+    from ...services.whatsapp_service import get_tenant_whatsapp_row
+
+    tenant_id = _tenant_id(tenant_context)
+    row = get_tenant_whatsapp_row(db, tenant_id)
+    if row is None:
+        row = TenantWhatsAppSettings(tenant_id=tenant_id, provider="botlinkd", is_enabled=False)
+        db.add(row)
+    row.webhook_token = secrets.token_urlsafe(32)
     row.updated_at = datetime.utcnow()
     db.commit()
     db.refresh(row)

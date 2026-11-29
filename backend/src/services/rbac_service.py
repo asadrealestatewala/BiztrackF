@@ -50,6 +50,8 @@ GRANULAR_PERMISSIONS = {
         *_crud("crm:leads"),
         *_crud("crm:opportunities"),
         *_crud("crm:activities"),
+        *_crud("crm:whatsapp_inbox"),
+        *_crud("crm:whatsapp_broadcasts"),
     ],
     "sales": [
         *_crud("sales:quotes"),

@@ -46,6 +46,7 @@ import {
   Landmark,
   Sparkles,
   Gift,
+  MessageCircle,
 } from "lucide-react";
 import type { MenuItem } from "@/src/types/sidebar";
 
@@ -399,6 +400,14 @@ export const allMenuItems: MenuItem[] = [
         planTypes: ["commerce", "agency", "healthcare"],
       },
     ],
+  },
+  {
+    text: "WhatsApp",
+    icon: MessageCircle,
+    path: "/whatsapp",
+    roles: ["*"],
+    planTypes: ["*"],
+    gradient: "from-green-500 to-emerald-500",
   },
   {
     text: "Customers",
