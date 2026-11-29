@@ -1176,8 +1176,10 @@ async def send_profit_loss_report_whatsapp(
 Generated on {datetime.utcnow().strftime('%Y-%m-%d %H:%M:%S UTC')}"""
         
         cleaned_phone = phone_number.replace('+', '').replace(' ', '').replace('-', '').replace('(', '').replace(')', '')
-        from ...services.whatsapp_service import whatsapp_service
-        success, provider_status, error = whatsapp_service.send_message(cleaned_phone, message)
+        from ...services.whatsapp_service import get_whatsapp_service
+        success, provider_status, error = get_whatsapp_service(
+            db, tenant_context["tenant_id"]
+        ).send_message(cleaned_phone, message)
 
         if not success:
             raise HTTPException(status_code=502, detail=error or "Failed to send WhatsApp message")

@@ -28,11 +28,11 @@ def _send_customer_whatsapp(jc, subject: str = "created", db: Optional[Session] 
         return
     try:
         import logging
-        import os
-        from ...services.whatsapp_service import whatsapp_service
+        from ...services.whatsapp_service import get_whatsapp_service
         from ...services.whatsapp_messages import job_card_params
 
-        template = (os.getenv("BOTLINKD_JOB_CARD_TEMPLATE") or "").strip()
+        whatsapp_service = get_whatsapp_service(db, getattr(jc, "tenant_id", None))
+        template = whatsapp_service.template_name("job_card")
         if not template:
             logging.getLogger(__name__).warning(
                 "WhatsApp send skipped for job card %s: no approved template configured", jc.id
@@ -42,7 +42,7 @@ def _send_customer_whatsapp(jc, subject: str = "created", db: Optional[Session] 
         success, _, error = whatsapp_service.send_template_message(
             phone,
             template=template,
-            language=os.getenv("BOTLINKD_TEMPLATE_LANGUAGE", "en"),
+            language=whatsapp_service.language,
             body_params=params,
         )
         if not success and error:
@@ -248,11 +248,11 @@ def send_job_card_whatsapp(
     if not jc.customer_phone:
         raise HTTPException(status_code=400, detail="Job card has no customer phone number")
 
-    from ...services.whatsapp_service import whatsapp_service
+    from ...services.whatsapp_service import get_whatsapp_service
     from ...services.whatsapp_messages import build_job_card_message
 
     body = message or build_job_card_message(jc, subject="status")
-    success, provider_status, error = whatsapp_service.send_message(jc.customer_phone, body)
+    success, provider_status, error = get_whatsapp_service(db, tenant_id).send_message(jc.customer_phone, body)
     if not success:
         raise HTTPException(status_code=502, detail=error or "WhatsApp send failed")
     return {

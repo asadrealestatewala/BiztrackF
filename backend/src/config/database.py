@@ -39,6 +39,7 @@ from .inventory_models import (
 from .job_card_models import JobCard
 from .vehicle_models import Vehicle
 from ..models.whatsapp_template import WhatsAppTemplate
+from ..models.tenant_whatsapp_settings import TenantWhatsAppSettings
 
 from ..models.invoices import (
     Invoice, Payment, DeliveryNote, InvoiceShareLink
@@ -394,7 +395,7 @@ __all__ = [
     'ChartOfAccounts', 'LedgerTransaction', 'JournalEntry', 
     'FinancialPeriod', 'Budget', 'BudgetItem',
     'Investment', 'EquipmentInvestment', 'InvestmentTransaction',
-    'WhatsAppTemplate',
+    'WhatsAppTemplate', 'TenantWhatsAppSettings',
     
     # All CRUD functions are also exported
 ]
