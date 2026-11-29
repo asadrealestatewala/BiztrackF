@@ -91,6 +91,21 @@ export function CompanyVerificationSection() {
                 </div>
               </div>
             </dl>
+
+            <div className="mt-8 flex flex-col items-center gap-2 border-t border-slate-100 pt-8 text-center">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src="/partners/duns-registered.png"
+                alt="Dun & Bradstreet D-U-N-S Registered"
+                width={180}
+                height={120}
+                loading="lazy"
+                className="h-auto w-36 sm:w-44"
+              />
+              <p className="text-xs text-slate-500">
+                BizTrack is D-U-N-S Registered with Dun &amp; Bradstreet.
+              </p>
+            </div>
           </CardContent>
         </Card>
       </div>
