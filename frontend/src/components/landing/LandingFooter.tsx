@@ -147,6 +147,15 @@ export function LandingFooter() {
         </div>
         <div className="mt-8 flex flex-col items-center gap-4 border-t pt-8 text-center text-sm text-muted-foreground">
           <VerifiedCompanyBadge />
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img
+            src="/partners/duns-registered.png"
+            alt="Dun & Bradstreet D-U-N-S Registered"
+            width={120}
+            height={80}
+            loading="lazy"
+            className="h-auto w-28"
+          />
           <p>&copy; 2024 BizTrack. All rights reserved.</p>
         </div>
       </div>
