@@ -340,9 +340,9 @@ async def send_mot_booking_whatsapp(
     if not booking:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="MOT booking not found")
 
-    import os
-    from ....services.whatsapp_service import whatsapp_service
+    from ....services.whatsapp_service import get_whatsapp_service
 
+    whatsapp_service = get_whatsapp_service(db, tenant_context["tenant_id"])
     target = (booking.whatsapp_number or "").strip() or (booking.customer_phone or "").strip()
     if not target:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Booking has no WhatsApp number")
@@ -352,8 +352,8 @@ async def send_mot_booking_whatsapp(
     else:
         success, provider_status, error = whatsapp_service.send_template_message(
             target,
-            template=MOT_CONFIRMATION_TEMPLATE,
-            language=os.getenv("BOTLINKD_TEMPLATE_LANGUAGE", "en"),
+            template=whatsapp_service.template_name("mot_confirmation"),
+            language=whatsapp_service.language,
         )
     if not success:
         raise HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=error or "WhatsApp send failed")

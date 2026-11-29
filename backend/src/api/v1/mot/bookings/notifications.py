@@ -287,18 +287,19 @@ def _send_confirmation_whatsapp(db: Session, booking: MotBooking, branding: Dict
     if not phone:
         return False
     try:
-        import os
-        from .....services.whatsapp_service import whatsapp_service
+        from .....services.whatsapp_service import get_whatsapp_service
 
+        whatsapp_service = get_whatsapp_service(db, booking.tenant_id)
+        template = whatsapp_service.template_name("mot_confirmation") or MOT_CONFIRMATION_TEMPLATE
         success, _, error = whatsapp_service.send_template_message(
             phone,
-            template=MOT_CONFIRMATION_TEMPLATE,
-            language=os.getenv("BOTLINKD_TEMPLATE_LANGUAGE", "en"),
+            template=template,
+            language=whatsapp_service.language,
         )
         if not success and error:
-            logger.warning("MOT WhatsApp template confirmation failed for %s via %s: %s", booking.id, MOT_CONFIRMATION_TEMPLATE, error)
+            logger.warning("MOT WhatsApp template confirmation failed for %s via %s: %s", booking.id, template, error)
         if success:
-            logger.info("MOT WhatsApp confirmation sent for %s via %s", booking.id, MOT_CONFIRMATION_TEMPLATE)
+            logger.info("MOT WhatsApp confirmation sent for %s via %s", booking.id, template)
         return success
     except Exception as exc:
         logger.warning("MOT WhatsApp confirmation error for %s: %s", booking.id, exc)
@@ -472,11 +473,11 @@ def _send_due_reminder_whatsapp(
     if not phone:
         return False
     try:
-        import os
-        from .....services.whatsapp_service import whatsapp_service
+        from .....services.whatsapp_service import get_whatsapp_service
         from .....services.whatsapp_messages import mot_reminder_params
 
-        template = (os.getenv("BOTLINKD_MOT_REMINDER_TEMPLATE") or "").strip()
+        whatsapp_service = get_whatsapp_service(db, booking.tenant_id)
+        template = whatsapp_service.template_name("mot_reminder")
         if not template:
             logger.warning("MOT WhatsApp reminder skipped for %s: no approved template configured", booking.id)
             return False
@@ -484,7 +485,7 @@ def _send_due_reminder_whatsapp(
         success, _, error = whatsapp_service.send_template_message(
             phone,
             template=template,
-            language=os.getenv("BOTLINKD_TEMPLATE_LANGUAGE", "en"),
+            language=whatsapp_service.language,
             body_params=params,
         )
         if not success and error:
@@ -500,11 +501,11 @@ def _send_cancellation_whatsapp(db: Session, booking: MotBooking, branding: Dict
     if not phone:
         return False
     try:
-        import os
-        from .....services.whatsapp_service import whatsapp_service
+        from .....services.whatsapp_service import get_whatsapp_service
         from .....services.whatsapp_messages import mot_cancellation_params
 
-        template = (os.getenv("BOTLINKD_MOT_CANCELLATION_TEMPLATE") or "").strip()
+        whatsapp_service = get_whatsapp_service(db, booking.tenant_id)
+        template = whatsapp_service.template_name("mot_cancellation")
         if not template:
             logger.warning("MOT WhatsApp cancellation skipped for %s: no approved template configured", booking.id)
             return False
@@ -512,7 +513,7 @@ def _send_cancellation_whatsapp(db: Session, booking: MotBooking, branding: Dict
         success, _, error = whatsapp_service.send_template_message(
             phone,
             template=template,
-            language=os.getenv("BOTLINKD_TEMPLATE_LANGUAGE", "en"),
+            language=whatsapp_service.language,
             body_params=params,
         )
         if not success and error:
@@ -533,11 +534,11 @@ def _send_expired_whatsapp(db: Session, booking: MotBooking, branding: Dict[str,
     if not phone:
         return False
     try:
-        import os
-        from .....services.whatsapp_service import whatsapp_service
+        from .....services.whatsapp_service import get_whatsapp_service
         from .....services.whatsapp_messages import mot_expired_params
 
-        template = (os.getenv("BOTLINKD_MOT_EXPIRED_TEMPLATE") or "").strip()
+        whatsapp_service = get_whatsapp_service(db, booking.tenant_id)
+        template = whatsapp_service.template_name("mot_expired")
         if not template:
             logger.warning("MOT WhatsApp expired skipped for %s: no approved template configured", booking.id)
             return False
@@ -545,7 +546,7 @@ def _send_expired_whatsapp(db: Session, booking: MotBooking, branding: Dict[str,
         success, _, error = whatsapp_service.send_template_message(
             phone,
             template=template,
-            language=os.getenv("BOTLINKD_TEMPLATE_LANGUAGE", "en"),
+            language=whatsapp_service.language,
             body_params=params,
         )
         if not success and error:

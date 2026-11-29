@@ -29,6 +29,7 @@ import { extractErrorMessage } from "@/src/utils/errorUtils";
 import { usePermissions } from "@/src/hooks/usePermissions";
 import { FileUpload } from "@/src/components/ui/file-upload";
 import FileUploadService from "@/src/services/FileUploadService";
+import WhatsAppIntegrationCard from "@/src/components/settings/WhatsAppIntegrationCard";
 import {
   announceTenantLogo,
   useTenantLogo,
@@ -350,6 +351,9 @@ export default function SettingsPage() {
               />
             </CardContent>
           </Card>
+
+          {/* WhatsApp integration (workspace owner only: it holds API keys) */}
+          {isOwner() && <WhatsAppIntegrationCard />}
 
           {/* Additional Settings Placeholder */}
           <Card>

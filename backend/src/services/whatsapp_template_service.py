@@ -302,9 +302,9 @@ def send_custom_template(
     if message is None:
         return None
     try:
-        from .whatsapp_service import whatsapp_service
+        from .whatsapp_service import get_whatsapp_service
 
-        return whatsapp_service.send_message(phone, message)
+        return get_whatsapp_service(db, tenant_id).send_message(phone, message)
     except Exception as exc:
         logger.warning("WhatsApp custom template send failed for %s/%s: %s", tenant_id, template_type, exc)
         return False, None, str(exc)

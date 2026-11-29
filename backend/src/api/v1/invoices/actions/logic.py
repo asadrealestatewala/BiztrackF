@@ -187,9 +187,9 @@ def send_invoice_whatsapp_endpoint(
 
         to_phone = invoice.customerPhone or ""
         if to_phone:
-            from .....services.whatsapp_service import whatsapp_service
+            from .....services.whatsapp_service import get_whatsapp_service
 
-            success, provider_status, error = whatsapp_service.send_message(to_phone, message)
+            success, provider_status, error = get_whatsapp_service(db, tenant_id).send_message(to_phone, message)
             if not success:
                 logger.warning("Invoice WhatsApp send failed: %s", error)
             return {
