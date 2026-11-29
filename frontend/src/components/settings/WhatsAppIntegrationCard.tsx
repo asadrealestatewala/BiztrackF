@@ -3,7 +3,10 @@
 import React, { useEffect, useState } from "react";
 import {
   CheckCircle2,
+  Copy,
+  Inbox,
   Loader2,
+  RefreshCw,
   MessageCircle,
   Save,
   Send,
@@ -95,6 +98,8 @@ export default function WhatsAppIntegrationCard() {
   const [testPhone, setTestPhone] = useState("");
   const [testing, setTesting] = useState(false);
   const [confirmDisconnect, setConfirmDisconnect] = useState(false);
+  const [webhookSecret, setWebhookSecret] = useState("");
+  const [webhookBusy, setWebhookBusy] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
 
   const apply = (data: WhatsAppSettings) => {
@@ -103,6 +108,7 @@ export default function WhatsAppIntegrationCard() {
     setEnabled(data.is_enabled);
     setAppKey("");
     setAuthKey("");
+    setWebhookSecret("");
   };
 
   useEffect(() => {
@@ -132,6 +138,7 @@ export default function WhatsAppIntegrationCard() {
     !!settings &&
     (appKey.trim() !== "" ||
       authKey.trim() !== "" ||
+      webhookSecret.trim() !== "" ||
       enabled !== settings.is_enabled ||
       (Object.keys(form) as TextField[]).some(
         (key) => form[key] !== (settings[key] || ""),
@@ -145,6 +152,7 @@ export default function WhatsAppIntegrationCard() {
     const payload: WhatsAppSettingsUpdate = { ...form, is_enabled: enabled };
     if (appKey.trim()) payload.app_key = appKey.trim();
     if (authKey.trim()) payload.auth_key = authKey.trim();
+    if (webhookSecret.trim()) payload.webhook_secret = webhookSecret.trim();
     setSaving(true);
     try {
       const data = await whatsAppSettingsService.updateSettings(payload);
@@ -154,6 +162,48 @@ export default function WhatsAppIntegrationCard() {
       toast.error(extractErrorMessage(error));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const copyWebhook = async () => {
+    if (!settings?.webhook_url) return;
+    try {
+      await navigator.clipboard.writeText(settings.webhook_url);
+      toast.success("Webhook URL copied");
+    } catch {
+      toast.error("Couldn't copy. Select the URL and copy it instead.");
+    }
+  };
+
+  const handleRegenerate = async () => {
+    setWebhookBusy(true);
+    try {
+      const data = await whatsAppSettingsService.regenerateWebhook();
+      setSettings(data);
+      toast.success(
+        settings?.webhook_url
+          ? "New URL created. Paste it into BotLinkd, the old one has stopped working."
+          : "Webhook URL created",
+      );
+    } catch (error) {
+      toast.error(extractErrorMessage(error));
+    } finally {
+      setWebhookBusy(false);
+    }
+  };
+
+  const clearWebhookSecret = async () => {
+    setWebhookBusy(true);
+    try {
+      const data = await whatsAppSettingsService.updateSettings({
+        webhook_secret: "",
+      });
+      apply(data);
+      toast.success("Signing secret removed");
+    } catch (error) {
+      toast.error(extractErrorMessage(error));
+    } finally {
+      setWebhookBusy(false);
     }
   };
 
@@ -211,12 +261,12 @@ export default function WhatsAppIntegrationCard() {
     <Card>
       <CardHeader>
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="space-y-1.5">
+          <div className="min-w-0 flex-1 space-y-1.5">
             <CardTitle className="flex items-center gap-2">
               <MessageCircle className="h-5 w-5" />
               WhatsApp Integration
             </CardTitle>
-            <CardDescription>
+            <CardDescription className="whitespace-normal">
               Connect your own WhatsApp Business API (BotLinkd) so invoices,
               MOT bookings, job card updates and reports are sent from your
               business number.
@@ -340,6 +390,102 @@ export default function WhatsAppIntegrationCard() {
                   </div>
                 ))}
               </div>
+            </div>
+
+            <div className="space-y-3 rounded-lg border p-4">
+              <div>
+                <p className="flex items-center gap-2 font-medium">
+                  <Inbox className="h-4 w-4" />
+                  Receive replies in BizTrack
+                </p>
+                <p className="text-sm text-gray-600">
+                  In BotLinkd, open WhatsApp Platform Settings, then Auto Reply
+                  Settings, choose <strong>External Webhook</strong> with{" "}
+                  <strong>Events Only</strong>, and paste this URL. Customer
+                  replies then show up in the WhatsApp inbox.
+                </p>
+              </div>
+              {settings.webhook_url ? (
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    readOnly
+                    aria-label="Webhook URL"
+                    value={settings.webhook_url}
+                    onFocus={(e) => e.target.select()}
+                    className="font-mono text-xs"
+                  />
+                  <div className="flex gap-2">
+                    <Button
+                      variant="outline"
+                      onClick={copyWebhook}
+                      className="gap-2"
+                    >
+                      <Copy className="h-4 w-4" /> Copy
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      onClick={handleRegenerate}
+                      disabled={webhookBusy}
+                      className="gap-2"
+                      title="Create a new URL. The old one stops working."
+                    >
+                      <RefreshCw className="h-4 w-4" /> New URL
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button
+                  variant="outline"
+                  onClick={handleRegenerate}
+                  disabled={webhookBusy}
+                  className="gap-2"
+                >
+                  {webhookBusy ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Inbox className="h-4 w-4" />
+                  )}
+                  Create webhook URL
+                </Button>
+              )}
+              <div className="space-y-2">
+                <Label htmlFor="wa-webhook-secret">
+                  Webhook signing secret (optional)
+                </Label>
+                <div className="flex flex-col gap-2 sm:flex-row">
+                  <Input
+                    id="wa-webhook-secret"
+                    type="password"
+                    autoComplete="off"
+                    value={webhookSecret}
+                    onChange={(e) => setWebhookSecret(e.target.value)}
+                    placeholder={
+                      settings.has_webhook_secret
+                        ? "Saved. Enter a new one to replace it"
+                        : "Paste the HMAC secret from BotLinkd"
+                    }
+                  />
+                  {settings.has_webhook_secret && (
+                    <Button
+                      variant="ghost"
+                      onClick={clearWebhookSecret}
+                      disabled={webhookBusy}
+                    >
+                      Remove secret
+                    </Button>
+                  )}
+                </div>
+                <p className="text-xs text-gray-500">
+                  If you turn on signing in BotLinkd, paste its secret here so
+                  BizTrack only accepts messages BotLinkd really sent.
+                </p>
+              </div>
+              {settings.last_inbound_at && (
+                <p className="text-xs text-green-700">
+                  Last message received{" "}
+                  {new Date(settings.last_inbound_at + "Z").toLocaleString()}
+                </p>
+              )}
             </div>
 
             <div className="flex flex-wrap justify-end gap-2">

@@ -101,6 +101,7 @@ def register_all_models():
     from .mot import MotBooking, MotSettings
     from .whatsapp_template import WhatsAppTemplate
     from .tenant_whatsapp_settings import TenantWhatsAppSettings
+    from .whatsapp_messaging import WhatsAppBroadcast, WhatsAppMessage, WhatsAppOptOut
 
     _ = (
         PasswordResetToken,
@@ -205,4 +206,7 @@ def register_all_models():
         MotSettings,
         WhatsAppTemplate,
         TenantWhatsAppSettings,
+        WhatsAppMessage,
+        WhatsAppBroadcast,
+        WhatsAppOptOut,
     )

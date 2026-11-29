@@ -40,12 +40,15 @@ class WhatsAppService:
         source: str = "server",
         language: Optional[str] = None,
         templates: Optional[Dict[str, Optional[str]]] = None,
+        tenant_id: Optional[str] = None,
     ) -> None:
         self.app_key = app_key if app_key is not None else os.getenv("BOTLINKD_APP_KEY", "")
         self.auth_key = auth_key if auth_key is not None else os.getenv("BOTLINKD_AUTH_KEY", "")
         self.source = source
         self._language = (language or "").strip() or None
         self._templates = {k: (v or "").strip() for k, v in (templates or {}).items()}
+        # When set, every send is recorded in the workspace's WhatsApp message log.
+        self.tenant_id = str(tenant_id) if tenant_id else None
 
     @property
     def configured(self) -> bool:
@@ -71,7 +74,71 @@ class WhatsAppService:
             cleaned = cleaned[1:]
         return cleaned
 
-    def send_message(self, to_phone: str, message: str) -> Tuple[bool, Optional[str], Optional[str]]:
+    def bind(self, tenant_id) -> "WhatsAppService":
+        """A copy of this sender that logs its messages for ``tenant_id``."""
+        clone = WhatsAppService(
+            app_key=self.app_key,
+            auth_key=self.auth_key,
+            source=self.source,
+            language=self._language,
+            templates=self._templates,
+            tenant_id=tenant_id,
+        )
+        return clone
+
+    def _log(self, phone, *, body, message_type, template, kind, result, log) -> None:
+        if not self.tenant_id or not self.configured:
+            return
+        try:
+            from .whatsapp_inbox_service import record_outbound
+
+            success, _, error = result
+            record_outbound(
+                self.tenant_id,
+                phone,
+                body=body,
+                message_type=message_type,
+                template_name=template,
+                kind=kind or "notification",
+                success=success,
+                error=error,
+                **(log or {}),
+            )
+        except Exception as exc:  # logging must never break a send
+            logger.warning("Could not record WhatsApp message for tenant %s: %s", self.tenant_id, exc)
+
+    def send_message(
+        self,
+        to_phone: str,
+        message: str,
+        kind: Optional[str] = None,
+        log: Optional[Dict[str, Any]] = None,
+    ) -> Tuple[bool, Optional[str], Optional[str]]:
+        result = self._send_text(to_phone, message)
+        self._log(to_phone, body=message, message_type="text", template=None, kind=kind, result=result, log=log)
+        return result
+
+    def send_template_message(
+        self,
+        to_phone: str,
+        template: str,
+        language: str = "en",
+        body_params: Optional[list] = None,
+        kind: Optional[str] = None,
+        log: Optional[Dict[str, Any]] = None,
+        display_body: Optional[str] = None,
+    ) -> Tuple[bool, Optional[str], Optional[str]]:
+        result = self._send_template(to_phone, template, language, body_params)
+        body = display_body
+        if body is None:
+            params = ", ".join(str(p) for p in (body_params or []) if p not in (None, ""))
+            body = f"[Template: {template}]" + (f" {params}" if params else "")
+        self._log(
+            to_phone, body=body, message_type="template", template=template, kind=kind, result=result, log=log
+        )
+        return result
+
+    def _send_text(self, to_phone: str, message: str) -> Tuple[bool, Optional[str], Optional[str]]:
         """Send a free-form WhatsApp message via BotLinkd.
 
         Free-form messages only work within an open customer-service window
@@ -94,7 +161,7 @@ class WhatsAppService:
         }
         return self._post(WHATSAPP_API_URL, payload)
 
-    def send_template_message(
+    def _send_template(
         self,
         to_phone: str,
         template: str,
@@ -179,6 +246,7 @@ def service_from_row(row) -> Optional[WhatsAppService]:
         app_key=app_key,
         auth_key=auth_key,
         source="workspace",
+        tenant_id=str(row.tenant_id),
         language=row.template_language,
         templates={
             "mot_confirmation": row.mot_confirmation_template,
@@ -203,4 +271,6 @@ def get_whatsapp_service(db, tenant_id) -> WhatsAppService:
                 return service
         except Exception as exc:  # never block a send on a settings lookup problem
             logger.warning("Could not load WhatsApp settings for tenant %s: %s", tenant_id, exc)
+    if tenant_id:
+        return whatsapp_service.bind(tenant_id)
     return whatsapp_service
