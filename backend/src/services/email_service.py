@@ -1,5 +1,9 @@
+import base64
+import json
 import smtplib
 import os
+import urllib.error
+import urllib.request
 from email.mime.text import MIMEText
 from email.mime.multipart import MIMEMultipart
 from email.mime.base import MIMEBase
@@ -19,6 +23,63 @@ class EmailService:
         self.from_email = os.getenv('FROM_EMAIL', self.smtp_username)
         self.from_name = os.getenv('FROM_NAME', 'BizTrack')
         self.smtp_timeout = int(os.getenv('SMTP_TIMEOUT', '15'))
+        # When RESEND_API_KEY is set, mail is sent through Resend's HTTPS API
+        # (from FROM_EMAIL, e.g. hello@biztrack.uk). Otherwise SMTP is used.
+        self.resend_api_key = os.getenv('RESEND_API_KEY', '')
+        if self.resend_api_key and not os.getenv('FROM_EMAIL'):
+            self.from_email = 'hello@biztrack.uk'
+
+    def _deliver(self, msg, to_email: str) -> None:
+        """Send a prepared MIME message via Resend if configured, else SMTP."""
+        if self.resend_api_key:
+            self._deliver_resend(msg, to_email)
+            return
+        server = smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=self.smtp_timeout)
+        server.starttls()
+        server.login(self.smtp_username, self.smtp_password)
+        server.sendmail(self.from_email, to_email, msg.as_string())
+        server.quit()
+
+    def _deliver_resend(self, msg, to_email: str) -> None:
+        payload: Dict[str, Any] = {
+            'from': msg['From'],
+            'to': [to_email],
+            'subject': msg['Subject'] or '',
+        }
+        if msg['Reply-To']:
+            payload['reply_to'] = msg['Reply-To']
+        attachments = []
+        for part in msg.walk():
+            if part.is_multipart():
+                continue
+            disposition = part.get_content_disposition()
+            content_type = part.get_content_type()
+            if disposition == 'attachment':
+                attachments.append({
+                    'filename': part.get_filename() or 'attachment',
+                    'content': base64.b64encode(part.get_payload(decode=True) or b'').decode(),
+                })
+            elif content_type == 'text/html':
+                payload['html'] = part.get_payload(decode=True).decode(part.get_content_charset() or 'utf-8')
+            elif content_type == 'text/plain':
+                payload['text'] = part.get_payload(decode=True).decode(part.get_content_charset() or 'utf-8')
+        if attachments:
+            payload['attachments'] = attachments
+        req = urllib.request.Request(
+            'https://api.resend.com/emails',
+            data=json.dumps(payload).encode(),
+            headers={
+                'Authorization': f'Bearer {self.resend_api_key}',
+                'Content-Type': 'application/json',
+                'User-Agent': 'biztrack-backend/1.0',
+            },
+            method='POST',
+        )
+        try:
+            with urllib.request.urlopen(req, timeout=self.smtp_timeout) as resp:
+                resp.read()
+        except urllib.error.HTTPError as e:
+            raise RuntimeError(f"Resend API error {e.code}: {e.read().decode(errors='replace')}")
         
     def send_invoice_email(
         self, 
@@ -86,16 +147,11 @@ Best regards,
                     )
                     msg.attach(part)
             
-            if not self.smtp_username or not self.smtp_password:
+            if not self.smtp_configured():
                 logger.warning("SMTP credentials not configured. Email not sent.")
                 return False
                 
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port)
-            server.starttls()
-            server.login(self.smtp_username, self.smtp_password)
-            text = msg.as_string()
-            server.sendmail(self.from_email, to_email, text)
-            server.quit()
+            self._deliver(msg, to_email)
             
             logger.info(f"Invoice email sent successfully to {to_email}")
             return True
@@ -154,7 +210,7 @@ Best regards,
                 logger.error("Recipient email address is required")
                 return False
             
-            if not self.smtp_username or not self.smtp_password:
+            if not self.smtp_configured():
                 logger.warning("SMTP credentials not configured. Email not sent.")
                 return False
             
@@ -184,12 +240,7 @@ Best regards,
             
             msg.attach(MIMEText(body, 'plain'))
             
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=self.smtp_timeout)
-            server.starttls()
-            server.login(self.smtp_username, self.smtp_password)
-            text = msg.as_string()
-            server.sendmail(self.from_email, to_email, text)
-            server.quit()
+            self._deliver(msg, to_email)
             
             logger.info(f"Invitation email sent successfully to {to_email}")
             return True
@@ -217,7 +268,7 @@ Best regards,
                 logger.error("Recipient email address is required")
                 return False
             
-            if not self.smtp_username or not self.smtp_password:
+            if not self.smtp_configured():
                 logger.warning("SMTP credentials not configured. Email not sent.")
                 return False
             
@@ -228,12 +279,7 @@ Best regards,
             
             msg.attach(MIMEText(body, 'plain'))
             
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port)
-            server.starttls()
-            server.login(self.smtp_username, self.smtp_password)
-            text = msg.as_string()
-            server.sendmail(self.from_email, to_email, text)
-            server.quit()
+            self._deliver(msg, to_email)
             
             logger.info(f"Report email sent successfully to {to_email}")
             return True
@@ -256,7 +302,7 @@ Best regards,
             if not to_email:
                 logger.error("Recipient email is required for assignment notification")
                 return False
-            if not self.smtp_username or not self.smtp_password:
+            if not self.smtp_configured():
                 logger.warning("SMTP credentials not configured. Assignment email not sent.")
                 return False
             msg = MIMEMultipart()
@@ -280,11 +326,7 @@ Best regards,
 {self.from_name}
             """
             msg.attach(MIMEText(body.strip(), 'plain'))
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=self.smtp_timeout)
-            server.starttls()
-            server.login(self.smtp_username, self.smtp_password)
-            server.sendmail(self.from_email, to_email, msg.as_string())
-            server.quit()
+            self._deliver(msg, to_email)
             logger.info(f"Assignment email sent to {to_email} for {entity_type}: {entity_name[:30]}")
             return True
         except Exception as e:
@@ -305,7 +347,7 @@ Best regards,
             if not to_email:
                 logger.error("Recipient email is required for assigner confirmation")
                 return False
-            if not self.smtp_username or not self.smtp_password:
+            if not self.smtp_configured():
                 logger.warning("SMTP credentials not configured. Assigner confirmation email not sent.")
                 return False
             msg = MIMEMultipart()
@@ -330,11 +372,7 @@ Best regards,
 {self.from_name}
             """
             msg.attach(MIMEText(body.strip(), 'plain'))
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=self.smtp_timeout)
-            server.starttls()
-            server.login(self.smtp_username, self.smtp_password)
-            server.sendmail(self.from_email, to_email, msg.as_string())
-            server.quit()
+            self._deliver(msg, to_email)
             logger.info(f"Assigner confirmation email sent to {to_email} for {entity_type}: {entity_name[:30]}")
             return True
         except Exception as e:
@@ -354,7 +392,7 @@ Best regards,
         try:
             if not to_email:
                 return False
-            if not self.smtp_username or not self.smtp_password:
+            if not self.smtp_configured():
                 logger.warning("SMTP credentials not configured. Task message email not sent.")
                 return False
             subject_prefix = "Info requested" if is_info_request else "New message"
@@ -381,11 +419,7 @@ Best regards,
 {self.from_name}
             """
             msg.attach(MIMEText(body.strip(), 'plain'))
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=self.smtp_timeout)
-            server.starttls()
-            server.login(self.smtp_username, self.smtp_password)
-            server.sendmail(self.from_email, to_email, msg.as_string())
-            server.quit()
+            self._deliver(msg, to_email)
             return True
         except Exception as e:
             logger.error(f"Failed to send task message email to {to_email}: {str(e)}")
@@ -405,7 +439,7 @@ Best regards,
             if not to_email:
                 logger.error("Recipient email address is required")
                 return False
-            if not self.smtp_username or not self.smtp_password:
+            if not self.smtp_configured():
                 logger.warning("SMTP credentials not configured. MOT booking email not sent.")
                 return False
 
@@ -420,11 +454,7 @@ Best regards,
             msg.attach(MIMEText(plain_body, "plain"))
             msg.attach(MIMEText(html_body, "html"))
 
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port)
-            server.starttls()
-            server.login(self.smtp_username, self.smtp_password)
-            server.sendmail(self.from_email, to_email, msg.as_string())
-            server.quit()
+            self._deliver(msg, to_email)
 
             logger.info("MOT booking confirmation email sent to %s for %s", to_email, customer_name)
             return True
@@ -446,7 +476,7 @@ Best regards,
             if not to_email:
                 logger.error("Recipient email address is required")
                 return False
-            if not self.smtp_username or not self.smtp_password:
+            if not self.smtp_configured():
                 logger.warning("SMTP credentials not configured. MOT due reminder email not sent.")
                 return False
 
@@ -461,11 +491,7 @@ Best regards,
             msg.attach(MIMEText(plain_body, "plain"))
             msg.attach(MIMEText(html_body, "html"))
 
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port)
-            server.starttls()
-            server.login(self.smtp_username, self.smtp_password)
-            server.sendmail(self.from_email, to_email, msg.as_string())
-            server.quit()
+            self._deliver(msg, to_email)
 
             logger.info("MOT due reminder email sent to %s for %s", to_email, customer_name)
             return True
@@ -485,7 +511,7 @@ Best regards,
         try:
             if not to_email:
                 return False
-            if not self.smtp_username or not self.smtp_password:
+            if not self.smtp_configured():
                 logger.warning("SMTP credentials not configured. Task time reminder not sent.")
                 return False
             msg = MIMEMultipart()
@@ -508,11 +534,7 @@ Best regards,
 {self.from_name}
             """
             msg.attach(MIMEText(body.strip(), 'plain'))
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port)
-            server.starttls()
-            server.login(self.smtp_username, self.smtp_password)
-            server.sendmail(self.from_email, to_email, msg.as_string())
-            server.quit()
+            self._deliver(msg, to_email)
             logger.info(f"Task time reminder sent to {to_email} for task: {task_title[:30]}")
             return True
         except Exception as e:
@@ -520,7 +542,8 @@ Best regards,
             return False
 
     def smtp_configured(self) -> bool:
-        return bool(self.smtp_username and self.smtp_password)
+        """True when any sending method (Resend or SMTP) is configured."""
+        return bool(self.resend_api_key or (self.smtp_username and self.smtp_password))
 
     def send_lead_email(
         self,
@@ -541,11 +564,7 @@ Best regards,
             msg["Subject"] = subject
             msg.attach(MIMEText(body_text or body_html, "plain"))
             msg.attach(MIMEText(body_html, "html"))
-            server = smtplib.SMTP(self.smtp_server, self.smtp_port, timeout=self.smtp_timeout)
-            server.starttls()
-            server.login(self.smtp_username, self.smtp_password)
-            server.sendmail(self.from_email, to_email, msg.as_string())
-            server.quit()
+            self._deliver(msg, to_email)
             logger.info(f"Lead email sent to {to_email}")
             return True
         except Exception as e:
@@ -555,7 +574,7 @@ Best regards,
     def test_email_connection(self) -> bool:
         """Test email connection"""
         try:
-            if not self.smtp_username or not self.smtp_password:
+            if not self.smtp_configured():
                 return False
                 
             server = smtplib.SMTP(self.smtp_server, self.smtp_port)
