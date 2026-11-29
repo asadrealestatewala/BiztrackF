@@ -77,7 +77,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
           >
             <Menu className="h-5 w-5" />
           </Button>
-          <BizTrackLogo size="sm" href="/dashboard" className="md:hidden" />
+          <BizTrackLogo size="sm" href="/dashboard" className="md:hidden" useWorkspaceLogo />
         </div>
 
         {/* Right side - Notifications and User menu */}

@@ -27,6 +27,12 @@ import InvoiceCustomizationService from "@/src/services/InvoiceCustomizationServ
 import { useNotifications } from "@/src/contexts/NotificationContext";
 import { extractErrorMessage } from "@/src/utils/errorUtils";
 import { usePermissions } from "@/src/hooks/usePermissions";
+import { FileUpload } from "@/src/components/ui/file-upload";
+import FileUploadService from "@/src/services/FileUploadService";
+import {
+  announceTenantLogo,
+  useTenantLogo,
+} from "@/src/hooks/useTenantLogo";
 
 const CURRENCIES = [
   { code: "USD", name: "US Dollar", symbol: "$" },
@@ -50,6 +56,34 @@ export default function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [hasChanges, setHasChanges] = useState(false);
   const canManageSettings = isOwner() || hasPermission("users:view");
+  const workspaceLogo = useTenantLogo();
+  const [logoBusy, setLogoBusy] = useState(false);
+
+  const handleLogoSelect = async (file: File) => {
+    try {
+      setLogoBusy(true);
+      const res = await FileUploadService.uploadLogo(file);
+      announceTenantLogo(res.file_url);
+      toast.success("Workspace logo updated");
+    } catch (e) {
+      toast.error(extractErrorMessage(e) || "Failed to upload logo");
+    } finally {
+      setLogoBusy(false);
+    }
+  };
+
+  const handleLogoRemove = async () => {
+    try {
+      setLogoBusy(true);
+      await FileUploadService.deleteLogo();
+      announceTenantLogo(null);
+      toast.success("Workspace logo removed");
+    } catch (e) {
+      toast.error(extractErrorMessage(e) || "Failed to remove logo");
+    } finally {
+      setLogoBusy(false);
+    }
+  };
 
   useEffect(() => {
     setSelectedCurrency(currency);
@@ -288,6 +322,31 @@ export default function SettingsPage() {
                   </p>
                 </div>
               </div>
+            </CardContent>
+          </Card>
+
+          {/* Workspace branding */}
+          <Card>
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <Settings className="h-5 w-5" />
+                Workspace Logo
+              </CardTitle>
+              <CardDescription>
+                Shown in the sidebar, the mobile app and on invoices and
+                job-card PDFs
+              </CardDescription>
+            </CardHeader>
+            <CardContent>
+              <FileUpload
+                onFileSelect={handleLogoSelect}
+                onFileRemove={handleLogoRemove}
+                currentUrl={workspaceLogo}
+                accept="image/*"
+                maxSize={5}
+                label=""
+                disabled={logoBusy || !canManageSettings}
+              />
             </CardContent>
           </Card>
 

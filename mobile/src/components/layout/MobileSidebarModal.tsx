@@ -206,7 +206,7 @@ export function MobileSidebarModal({
         >
           <View className="border-b border-slate-200 px-4 pb-3 pt-2">
             <View className="items-center">
-              <BizTrackLogo size="md" />
+              <BizTrackLogo size="md" workspaceLogoUri={user?.tenantLogoUrl} />
             </View>
             {planInfo || isSuperAdminNoTenant ? (
               <View className="mt-2">
