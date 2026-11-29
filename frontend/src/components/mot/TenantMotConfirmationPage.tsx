@@ -48,6 +48,7 @@ export function TenantMotConfirmationPage() {
   const bookingId = params.id as string;
   const [booking, setBooking] = useState<MotBooking | null>(null);
   const [tenantName, setTenantName] = useState("");
+  const [tenantLogoUrl, setTenantLogoUrl] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [cancelling, setCancelling] = useState(false);
   const [exportingPdf, setExportingPdf] = useState(false);
@@ -57,7 +58,10 @@ export function TenantMotConfirmationPage() {
   useEffect(() => {
     motBookingService
       .getPublicSettings(tenantDomain)
-      .then((settings) => setTenantName(settings.tenant_name))
+      .then((settings) => {
+        setTenantName(settings.tenant_name);
+        setTenantLogoUrl(settings.tenant_logo_url || null);
+      })
       .catch(() => setTenantName(tenantDomain));
 
     motBookingService
@@ -91,7 +95,10 @@ export function TenantMotConfirmationPage() {
 
   if (loading) {
     return (
-      <MotPublicLayout tenantName={tenantName || tenantDomain}>
+      <MotPublicLayout
+      tenantName={tenantName || tenantDomain}
+      tenantLogoUrl={tenantLogoUrl}
+    >
         <div className="flex min-h-[400px] items-center justify-center">
           <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
         </div>
@@ -101,7 +108,10 @@ export function TenantMotConfirmationPage() {
 
   if (!booking) {
     return (
-      <MotPublicLayout tenantName={tenantName || tenantDomain}>
+      <MotPublicLayout
+      tenantName={tenantName || tenantDomain}
+      tenantLogoUrl={tenantLogoUrl}
+    >
         <div className="text-center">
           <p className="text-muted-foreground">Booking not found.</p>
           <Button asChild className="mt-4">
@@ -129,7 +139,10 @@ export function TenantMotConfirmationPage() {
   };
 
   return (
-    <MotPublicLayout tenantName={tenantName || tenantDomain}>
+    <MotPublicLayout
+      tenantName={tenantName || tenantDomain}
+      tenantLogoUrl={tenantLogoUrl}
+    >
       <div className="no-print mx-auto max-w-3xl space-y-6">
         <Button variant="ghost" asChild className="gap-2 rounded-xl">
           <Link href={bookUrl}>
@@ -270,7 +283,11 @@ export function TenantMotConfirmationPage() {
         </div>
       </div>
 
-      <MotBookingPrintSheet booking={booking} />
+      <MotBookingPrintSheet
+        booking={booking}
+        tenantLogoUrl={tenantLogoUrl}
+        tenantName={tenantName}
+      />
     </MotPublicLayout>
   );
 }

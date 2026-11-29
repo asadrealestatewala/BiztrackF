@@ -232,6 +232,12 @@ def create_invoice_header(invoice, customization: Optional[Dict[str, Any]], styl
     company_website = customization.get('company_website', '') if customization else ''
     
     logo_url = customization.get('company_logo_url') if customization else None
+    if not logo_url:
+        # Fall back to the workspace logo set in Settings.
+        try:
+            logo_url = getattr(getattr(invoice, 'tenant', None), 'logo_url', None)
+        except Exception:
+            logo_url = None
     logo = load_company_logo(logo_url)
     
     # Create header table

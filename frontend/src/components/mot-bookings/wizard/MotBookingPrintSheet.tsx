@@ -13,9 +13,16 @@ const MOT_LOGO_SRC = "/mot/saks-auto-world-logo.jpeg";
 
 type MotBookingPrintSheetProps = {
   booking: MotBooking;
+  /** Workspace logo; falls back to the original sheet logo. */
+  tenantLogoUrl?: string | null;
+  tenantName?: string;
 };
 
-export function MotBookingPrintSheet({ booking }: MotBookingPrintSheetProps) {
+export function MotBookingPrintSheet({
+  booking,
+  tenantLogoUrl,
+  tenantName,
+}: MotBookingPrintSheetProps) {
   useMotServices();
   const meta = (booking.booking_meta || {}) as Record<string, unknown>;
   const customer = (meta.customer || {}) as Record<string, string>;
@@ -66,8 +73,8 @@ export function MotBookingPrintSheet({ booking }: MotBookingPrintSheetProps) {
       <div className="mx-auto max-w-[800px] border-2 border-slate-200 bg-white p-8 font-sans text-slate-900">
         <div className="flex items-start gap-6">
           <img
-            src={MOT_LOGO_SRC}
-            alt="Saks Auto World"
+            src={tenantLogoUrl || MOT_LOGO_SRC}
+            alt={tenantLogoUrl ? tenantName || "Workshop logo" : "Saks Auto World"}
             className="h-24 w-auto shrink-0 object-contain"
           />
           <div>

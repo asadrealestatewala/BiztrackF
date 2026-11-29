@@ -14,6 +14,7 @@ import type { SubMenuItemDef } from '../../navigation/sidebarMenuData';
 import { AppModal } from '../../components/layout/AppModal';
 import { VerifiedCompanyBadge } from '../common/VerifiedCompanyBadge';
 import { BizTrackLogo } from '../brand/BizTrackLogo';
+import { useTenantLogo } from '../../hooks/useTenantLogo';
 
 const EMPLOYEE_PROJECT_DUP_PATHS = new Set(['/tasks', '/time-tracking']);
 
@@ -114,6 +115,7 @@ export function MobileSidebarModal({
   onNavigatePath,
 }: Props) {
   const { user, logout } = useAuth();
+  const workspaceLogo = useTenantLogo(user?.tenantLogoUrl);
   const { hasPermission, isOwner } = usePermissions();
   const isManagerPortal = useIsManagerPortal();
   const { isEmployee } = useEmployeeAccess();
@@ -206,7 +208,7 @@ export function MobileSidebarModal({
         >
           <View className="border-b border-slate-200 px-4 pb-3 pt-2">
             <View className="items-center">
-              <BizTrackLogo size="md" workspaceLogoUri={user?.tenantLogoUrl} />
+              <BizTrackLogo size="md" workspaceLogoUri={workspaceLogo} />
             </View>
             {planInfo || isSuperAdminNoTenant ? (
               <View className="mt-2">

@@ -6,12 +6,29 @@ import { SessionManager } from "@/src/services/SessionManager";
 
 export const TENANT_LOGO_EVENT = "biztrack:tenant-logo-changed";
 
-let fetchedOnce = false;
+// Tenant id we last fetched the logo for, so a tenant switch refetches.
+let fetchedFor: string | null = null;
 
-function readStoredLogo(): string | null {
+function currentTenantId(): string {
+  try {
+    return localStorage.getItem("currentTenantId") || "";
+  } catch {
+    return "";
+  }
+}
+
+export function readStoredTenantLogo(): string | null {
   try {
     const session = new SessionManager().getSession();
     return session?.user?.tenantLogoUrl || null;
+  } catch {
+    return null;
+  }
+}
+
+function readSessionToken(): string | null {
+  try {
+    return new SessionManager().getSession()?.token || null;
   } catch {
     return null;
   }
@@ -39,26 +56,28 @@ export function announceTenantLogo(url: string | null) {
 }
 
 /** The current workspace's own logo URL, or null to fall back to BizTrack's. */
-export function useTenantLogo(): string | null {
+export function useTenantLogo(enabled = true): string | null {
   const [logo, setLogo] = useState<string | null>(null);
 
-  const sync = useCallback(() => setLogo(readStoredLogo()), []);
+  const sync = useCallback(() => setLogo(readStoredTenantLogo()), []);
 
   useEffect(() => {
+    if (!enabled) return;
     sync();
-    if (!fetchedOnce) {
-      fetchedOnce = true;
+    // Only signed-in pages fetch; public pages have no session.
+    if (fetchedFor !== currentTenantId() && readSessionToken()) {
+      fetchedFor = currentTenantId();
       apiService
         .getCurrentUser()
         .then((u: { tenantLogoUrl?: string | null } | null) => {
           const url = u?.tenantLogoUrl || null;
-          if (url !== readStoredLogo()) announceTenantLogo(url);
+          if (url !== readStoredTenantLogo()) announceTenantLogo(url);
         })
         .catch(() => {});
     }
     window.addEventListener(TENANT_LOGO_EVENT, sync);
     return () => window.removeEventListener(TENANT_LOGO_EVENT, sync);
-  }, [sync]);
+  }, [sync, enabled]);
 
   return logo;
 }

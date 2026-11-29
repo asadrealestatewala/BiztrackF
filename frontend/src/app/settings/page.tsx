@@ -333,8 +333,9 @@ export default function SettingsPage() {
                 Workspace Logo
               </CardTitle>
               <CardDescription>
-                Shown in the sidebar, the mobile app and on invoices and
-                job-card PDFs
+                Shown in the sidebar, the mobile app and your public MOT
+                booking page. Invoices and job cards use it too, unless an
+                invoice logo is set in invoice customization.
               </CardDescription>
             </CardHeader>
             <CardContent>

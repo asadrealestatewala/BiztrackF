@@ -1,5 +1,6 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { cn } from "@/src/lib/utils";
@@ -34,8 +35,13 @@ export function BizTrackLogo({
   href,
   useWorkspaceLogo = false,
 }: BizTrackLogoProps) {
-  const tenantLogo = useTenantLogo();
-  const custom = useWorkspaceLogo && variant === "full" ? tenantLogo : null;
+  const tenantLogo = useTenantLogo(useWorkspaceLogo);
+  const [failedSrc, setFailedSrc] = useState<string | null>(null);
+  useEffect(() => setFailedSrc(null), [tenantLogo]);
+  const custom =
+    useWorkspaceLogo && variant === "full" && tenantLogo !== failedSrc
+      ? tenantLogo
+      : null;
   const height = HEIGHTS[size];
   const src = variant === "icon" ? "/biztrack-icon.png" : "/biztrack-logo.png";
   const width = variant === "icon" ? height : Math.round(height * LOGO_ASPECT);
@@ -47,6 +53,7 @@ export function BizTrackLogo({
       alt="Workspace logo"
       style={{ height, maxWidth: width * 1.6 }}
       className="object-contain"
+      onError={() => setFailedSrc(custom)}
     />
   ) : (
     <Image
