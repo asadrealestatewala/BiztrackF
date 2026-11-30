@@ -268,7 +268,7 @@ export function MobileInvoicesScreen() {
           number_of_installments: Math.max(1, parseInt(installmentCount, 10) || 1),
           frequency: installmentFrequency,
           first_due_date: `${(installmentFirstDueDate || dueDate).trim()}T00:00:00Z`,
-          currency: 'USD',
+          currency: 'GBP',
         });
       }
       setCreateOpen(false);

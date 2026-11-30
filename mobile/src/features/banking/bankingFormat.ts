@@ -1,6 +1,6 @@
-export function formatMoney(amount: number, currency = 'USD'): string {
+export function formatMoney(amount: number, currency = 'GBP'): string {
   try {
-    return new Intl.NumberFormat('en-US', {
+    return new Intl.NumberFormat('en-GB', {
       style: 'currency',
       currency,
       maximumFractionDigits: 2,

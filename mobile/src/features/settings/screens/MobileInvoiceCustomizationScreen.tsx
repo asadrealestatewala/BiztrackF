@@ -34,7 +34,7 @@ export function MobileInvoiceCustomizationScreen() {
     default_payment_instructions: '',
     footer_text: '',
     thank_you_message: '',
-    default_currency: 'USD',
+    default_currency: 'GBP',
   });
 
   const load = useCallback(async () => {
@@ -53,7 +53,7 @@ export function MobileInvoiceCustomizationScreen() {
         default_payment_instructions: res.default_payment_instructions || '',
         footer_text: res.footer_text || '',
         thank_you_message: res.thank_you_message || '',
-        default_currency: res.default_currency || 'USD',
+        default_currency: res.default_currency || 'GBP',
       });
     } catch (e) {
       appError('Error', extractErrorMessage(e, 'Failed to load customization'));
@@ -177,7 +177,7 @@ export function MobileInvoiceCustomizationScreen() {
           <WorkshopTextInput
             value={data.default_currency}
             onChangeText={(t) => setData({ ...data, default_currency: t })}
-            placeholder="USD"
+            placeholder="GBP"
             autoCapitalize="characters"
           />
         </WorkshopCard>

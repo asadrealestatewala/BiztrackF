@@ -667,11 +667,11 @@ export function MobileCustomersScreen() {
         onPhonesChange={(phones) => setForm((p) => ({ ...p, phones }))}
       />
 
-      <WorkshopFieldLabel>CNIC</WorkshopFieldLabel>
+      <WorkshopFieldLabel>ID number</WorkshopFieldLabel>
       <WorkshopTextInput
         value={form.cnic}
         onChangeText={(t) => setForm((p) => ({ ...p, cnic: t }))}
-        placeholder="CNIC"
+        placeholder="ID number (optional)"
       />
 
       <WorkshopChipSelect
@@ -940,7 +940,7 @@ export function MobileCustomersScreen() {
       <WorkshopFilterBar
         searchValue={searchTerm}
         onSearchChange={setSearchTerm}
-        searchPlaceholder="Name, email, phone, CNIC…"
+        searchPlaceholder="Name, email or phone…"
         resultCount={totalCount}
         activeFilterCount={countActiveFilters([statusFilter, typeFilter])}
         onResetFilters={() => {
@@ -1072,7 +1072,7 @@ export function MobileCustomersScreen() {
                   iconBg={c.customerType === 'business' ? '#f5f3ff' : '#eff6ff'}
                   title={`${c.firstName} ${c.lastName}`}
                   subtitle={emailDisplay}
-                  meta={[c.customerId, phoneDisplay, c.cnic ? `CNIC ${c.cnic}` : ''].filter(Boolean).join(' · ')}
+                  meta={[c.customerId, phoneDisplay, c.cnic ? `ID ${c.cnic}` : ''].filter(Boolean).join(' · ')}
                   badges={[
                     { label: c.customerType },
                     { label: c.customerStatus, tone: 'status' as const },
@@ -1211,7 +1211,7 @@ export function MobileCustomersScreen() {
           [
             ['name', 'Name *', 'Full name'],
             ['mobile', 'Mobile', 'Phone'],
-            ['cnic', 'CNIC', 'CNIC'],
+            ['cnic', 'ID number', 'ID number'],
             ['residential_address', 'Residential address', 'Address'],
             ['official_address', 'Official address', 'Office'],
             ['occupation', 'Occupation', 'Job'],

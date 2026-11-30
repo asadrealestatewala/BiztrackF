@@ -484,7 +484,7 @@ export function MobileContactsScreen() {
         { value: FILTER_ANY, label: 'Any month' },
         ...Array.from({ length: 12 }, (_, i) => ({
           value: String(i + 1),
-          label: new Date(2000, i, 1).toLocaleString('en-US', {
+          label: new Date(2000, i, 1).toLocaleString('en-GB', {
             month: 'long',
           }),
         })),
