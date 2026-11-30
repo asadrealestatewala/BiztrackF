@@ -1,6 +1,6 @@
 # BizTrack mobile release guide
 
-Bundle IDs: `com.biztrack.app` (iOS + Android). Change in `app.json` BEFORE the first store upload if you want a different ID (it cannot change later).
+Bundle IDs: Android `uk.biztrack.app` (com.biztrack.app was taken on Google Play), iOS `com.biztrack.app`. Change in `app.json` BEFORE the first store upload if you want a different ID (it cannot change later).
 
 ## One-time (owner only)
 1. Apple Developer Program ($99/yr) + App Store Connect app record -> put its numeric ID in `eas.json` (`submit.production.ios.ascAppId`).
