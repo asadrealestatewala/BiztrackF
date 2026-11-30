@@ -129,11 +129,16 @@ jobs:
                 echo "Skipping ${KEY}: no secret value (preserving existing)"
                 return 0
               fi
-              if grep -q "^${KEY}=" "${ENV_FILE}"; then
-                sed -i "s|^${KEY}=.*|${KEY}=${VALUE}|" "${ENV_FILE}"
-              else
-                printf '\n%s=%s\n' "${KEY}" "${VALUE}" >> "${ENV_FILE}"
-              fi
+              # Secrets pasted with a trailing newline (or containing | & /)
+              # broke the old sed replace, so strip line breaks and rewrite
+              # the file without sed. `cat >` keeps the file's owner/permissions.
+              VALUE="$(printf '%s' "${VALUE}" | tr -d '\r\n')"
+              local TMP
+              TMP="$(mktemp)"
+              grep -v "^${KEY}=" "${ENV_FILE}" > "${TMP}" || true
+              printf '%s=%s\n' "${KEY}" "${VALUE}" >> "${TMP}"
+              cat "${TMP}" > "${ENV_FILE}"
+              rm -f "${TMP}"
             }
             upsert_key BOTLINKD_APP_KEY "${APP}"
             upsert_key BOTLINKD_AUTH_KEY "${AUTH}"
