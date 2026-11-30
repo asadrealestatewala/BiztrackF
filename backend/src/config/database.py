@@ -41,6 +41,7 @@ from .vehicle_models import Vehicle
 from ..models.whatsapp_template import WhatsAppTemplate
 from ..models.tenant_whatsapp_settings import TenantWhatsAppSettings
 from ..models.whatsapp_messaging import WhatsAppBroadcast, WhatsAppMessage, WhatsAppOptOut
+from ..models.platform_mail import PlatformMailMessage
 
 from ..models.invoices import (
     Invoice, Payment, DeliveryNote, InvoiceShareLink

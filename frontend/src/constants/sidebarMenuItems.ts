@@ -47,6 +47,7 @@ import {
   Sparkles,
   Gift,
   MessageCircle,
+  Mail,
 } from "lucide-react";
 import type { MenuItem } from "@/src/types/sidebar";
 
@@ -987,5 +988,14 @@ export const superAdminMenuItems: MenuItem[] = [
     platformPermission: "team.manage",
     planTypes: ["*"],
     gradient: "from-orange-500 to-amber-500",
+  },
+  {
+    text: "Mailbox",
+    icon: Mail,
+    path: "/admin/mail",
+    roles: ["super_admin"],
+    platformPermission: "mail.manage",
+    planTypes: ["*"],
+    gradient: "from-sky-500 to-blue-500",
   },
 ];

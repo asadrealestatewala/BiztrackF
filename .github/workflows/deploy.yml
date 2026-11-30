@@ -109,12 +109,14 @@ jobs:
           BOTLINKD_MOT_REMINDER_TEMPLATE: ${{ secrets.BOTLINKD_MOT_REMINDER_TEMPLATE }}
           BOTLINKD_MOT_EXPIRED_TEMPLATE: ${{ secrets.BOTLINKD_MOT_EXPIRED_TEMPLATE }}
           INTEGRATIONS_ENCRYPTION_KEY: ${{ secrets.INTEGRATIONS_ENCRYPTION_KEY }}
+          RESEND_API_KEY: ${{ secrets.RESEND_API_KEY }}
+          RESEND_WEBHOOK_SECRET: ${{ secrets.RESEND_WEBHOOK_SECRET }}
         run: |
           set -e
           HOST="${SERVER_HOST:-81.17.101.93}"
           USER="${SERVER_USER:-root}"
           TARGET="${DEPLOY_PATH:-/opt/biztrack}"
-          ssh -o StrictHostKeyChecking=no "${USER}@${HOST}" "TARGET='${TARGET}' APP='${BOTLINKD_APP_KEY}' AUTH='${BOTLINKD_AUTH_KEY}' LANG_CODE='${BOTLINKD_TEMPLATE_LANGUAGE}' JC_TMPL='${BOTLINKD_JOB_CARD_TEMPLATE}' MOT_CANC_TMPL='${BOTLINKD_MOT_CANCELLATION_TEMPLATE}' MOT_REM_TMPL='${BOTLINKD_MOT_REMINDER_TEMPLATE}' MOT_EXP_TMPL='${BOTLINKD_MOT_EXPIRED_TEMPLATE}' INTEG_KEY='${INTEGRATIONS_ENCRYPTION_KEY}' bash" << 'ENDSSH'
+          ssh -o StrictHostKeyChecking=no "${USER}@${HOST}" "TARGET='${TARGET}' APP='${BOTLINKD_APP_KEY}' AUTH='${BOTLINKD_AUTH_KEY}' LANG_CODE='${BOTLINKD_TEMPLATE_LANGUAGE}' JC_TMPL='${BOTLINKD_JOB_CARD_TEMPLATE}' MOT_CANC_TMPL='${BOTLINKD_MOT_CANCELLATION_TEMPLATE}' MOT_REM_TMPL='${BOTLINKD_MOT_REMINDER_TEMPLATE}' MOT_EXP_TMPL='${BOTLINKD_MOT_EXPIRED_TEMPLATE}' INTEG_KEY='${INTEGRATIONS_ENCRYPTION_KEY}' RESEND_KEY='${RESEND_API_KEY}' RESEND_WH='${RESEND_WEBHOOK_SECRET}' bash" << 'ENDSSH'
             set -euo pipefail
             ENV_FILE="${TARGET}/backend/.env"
             if [ ! -f "${ENV_FILE}" ]; then
@@ -144,6 +146,9 @@ jobs:
             upsert_key BOTLINKD_MOT_EXPIRED_TEMPLATE "${MOT_EXP_TMPL}"
             # Key that encrypts each workspace's saved WhatsApp API keys.
             upsert_key INTEGRATIONS_ENCRYPTION_KEY "${INTEG_KEY}"
+            # Resend: sends app email and the platform console mailbox, and verifies inbound mail webhooks.
+            upsert_key RESEND_API_KEY "${RESEND_KEY}"
+            upsert_key RESEND_WEBHOOK_SECRET "${RESEND_WH}"
             echo "BotLinkd env vars configured in ${ENV_FILE}"
           ENDSSH
 

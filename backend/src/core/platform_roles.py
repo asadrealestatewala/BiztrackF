@@ -16,7 +16,7 @@ PLATFORM_ROLES: Dict[str, Dict] = {
         "description": "Full access, including adding and removing team members.",
         "permissions": frozenset({
             "tenants.view", "tenants.manage", "tenants.delete", "tenants.users",
-            "billing.view", "billing.manage", "team.manage",
+            "billing.view", "billing.manage", "team.manage", "mail.manage",
         }),
     },
     BILLING: {
@@ -26,8 +26,8 @@ PLATFORM_ROLES: Dict[str, Dict] = {
     },
     SUPPORT: {
         "label": "Customer support",
-        "description": "Views tenants and resets tenant user passwords. No billing or team changes.",
-        "permissions": frozenset({"tenants.view", "tenants.users", "billing.view"}),
+        "description": "Views tenants, resets tenant user passwords and handles the hello@ mailbox. No billing or team changes.",
+        "permissions": frozenset({"tenants.view", "tenants.users", "billing.view", "mail.manage"}),
     },
 }
 
