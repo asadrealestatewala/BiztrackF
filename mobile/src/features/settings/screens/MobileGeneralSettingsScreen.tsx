@@ -18,9 +18,9 @@ import {
 } from '../../workshop/components/WorkshopChrome';
 
 const CURRENCIES: OptionItem<string>[] = [
-  { value: 'USD', label: 'US Dollar (USD)' },
-  { value: 'EUR', label: 'Euro (EUR)' },
   { value: 'GBP', label: 'British Pound (GBP)' },
+  { value: 'EUR', label: 'Euro (EUR)' },
+  { value: 'USD', label: 'US Dollar (USD)' },
   { value: 'CAD', label: 'Canadian Dollar (CAD)' },
   { value: 'AUD', label: 'Australian Dollar (AUD)' },
   { value: 'JPY', label: 'Japanese Yen (JPY)' },
@@ -30,7 +30,7 @@ export function MobileGeneralSettingsScreen() {
   const { workspacePath, setSidebarActivePath } = useSidebarDrawer();
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState('GBP');
   const [sheetOpen, setSheetOpen] = useState(false);
   const [dirty, setDirty] = useState(false);
 
@@ -38,7 +38,7 @@ export function MobileGeneralSettingsScreen() {
     try {
       setLoading(true);
       const c = await getInvoiceCustomization();
-      setCurrency(c.default_currency || 'USD');
+      setCurrency(c.default_currency || 'GBP');
       setDirty(false);
     } catch (e) {
       appError('Settings', extractErrorMessage(e, 'Could not load settings'));

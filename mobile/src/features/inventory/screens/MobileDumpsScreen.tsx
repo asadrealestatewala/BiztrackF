@@ -259,7 +259,7 @@ export function MobileDumpsScreen() {
               iconBg="#fef2f2"
               title={item.productName ?? 'Product'}
               subtitle={item.productSku}
-              meta={`Qty ${item.quantity} · $${item.unitCost}`}
+              meta={`Qty ${item.quantity} · £${item.unitCost}`}
               badges={item.notes ? [{ label: 'Noted' }] : []}
             />
           )}

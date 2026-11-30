@@ -264,7 +264,7 @@ export function MobileSupplierReturnsScreen() {
               iconBg="#eff6ff"
               title={item.productName ?? 'Product'}
               subtitle={item.productSku}
-              meta={`Qty ${item.quantity} · $${item.unitCost}`}
+              meta={`Qty ${item.quantity} · £${item.unitCost}`}
               badges={item.referenceNumber ? [{ label: `Ref ${item.referenceNumber}` }] : []}
             />
           )}

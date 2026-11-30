@@ -285,7 +285,7 @@ export function MobileStockMovementsScreen() {
               iconBg="#ecfeff"
               title={item.productName ?? 'Product'}
               subtitle={item.productSku}
-              meta={`Qty ${item.quantity} · $${item.unitCost}`}
+              meta={`Qty ${item.quantity} · £${item.unitCost}`}
               badges={[{ label: item.movementType, tone: 'status' }, { label: item.status, tone: 'status' }]}
             />
           )}

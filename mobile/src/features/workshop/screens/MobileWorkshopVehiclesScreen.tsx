@@ -208,7 +208,7 @@ export function MobileWorkshopVehiclesScreen() {
               kicker={v.registration_number || 'No registration'}
               title={[v.make, v.model].filter(Boolean).join(' ') || 'Vehicle'}
               subtitle={[v.year, v.color].filter(Boolean).join(' · ') || undefined}
-              meta={[v.mileage ? `${v.mileage} km` : '', v.vin ? `VIN ${v.vin}` : ''].filter(Boolean).join(' · ') || undefined}
+              meta={[v.mileage ? `${v.mileage} miles` : '', v.vin ? `VIN ${v.vin}` : ''].filter(Boolean).join(' · ') || undefined}
               onPress={() => openEdit(v)}
               actions={[
                 { icon: 'create-outline', onPress: () => openEdit(v) },

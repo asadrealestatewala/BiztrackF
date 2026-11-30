@@ -79,7 +79,7 @@ export function MobileAgentPortalScreen() {
           <View className="mt-4 gap-3">
             <View className="rounded-xl border border-slate-200 bg-white p-4">
               <Text className="text-sm text-slate-500">Total Earnings</Text>
-              <Text className="text-2xl font-bold text-slate-900">${overview.totalEarnings.toLocaleString()}</Text>
+              <Text className="text-2xl font-bold text-slate-900">£{overview.totalEarnings.toLocaleString()}</Text>
             </View>
             <View className="flex-row gap-3">
               <View className="flex-1 rounded-xl border border-slate-200 bg-white p-4">

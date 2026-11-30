@@ -73,7 +73,7 @@ export function MobileLedgerInvestmentsScreen() {
   const [invType, setInvType] = useState<InvestmentTypeCode>('cash_investment');
   const [typeOpen, setTypeOpen] = useState(false);
   const [amountStr, setAmountStr] = useState('');
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState('GBP');
   const [desc, setDesc] = useState('');
   const [notes, setNotes] = useState('');
   const [refNum, setRefNum] = useState('');
@@ -115,7 +115,7 @@ export function MobileLedgerInvestmentsScreen() {
     setInvDate(d.toISOString().split('T')[0]);
     setInvType('cash_investment');
     setAmountStr('');
-    setCurrency('USD');
+    setCurrency('GBP');
     setDesc('');
     setNotes('');
     setRefNum('');
@@ -260,7 +260,7 @@ export function MobileLedgerInvestmentsScreen() {
               title={item.description}
               subtitle={item.investment_number}
               meta={`${item.investment_type.replace(/_/g, ' ')} · ${item.status}`}
-              badges={[{ label: formatMoney(item.amount, item.currency || 'USD') }]}
+              badges={[{ label: formatMoney(item.amount, item.currency || 'GBP') }]}
               actions={
                 canManageLedger()
                   ? [

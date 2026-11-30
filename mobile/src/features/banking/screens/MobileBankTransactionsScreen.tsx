@@ -98,7 +98,7 @@ export function MobileBankTransactionsScreen() {
   const [txType, setTxType] = useState(TransactionType.DEPOSIT);
   const [txStatus, setTxStatus] = useState(TransactionStatus.PENDING);
   const [amountStr, setAmountStr] = useState('');
-  const [currency, setCurrency] = useState('USD');
+  const [currency, setCurrency] = useState('GBP');
   const [paymentMethod, setPaymentMethod] = useState(PaymentMethod.CASH);
   const [description, setDescription] = useState('');
   const [reference, setReference] = useState('');
@@ -172,7 +172,7 @@ export function MobileBankTransactionsScreen() {
     setTxType(TransactionType.DEPOSIT);
     setTxStatus(TransactionStatus.PENDING);
     setAmountStr('');
-    setCurrency('USD');
+    setCurrency('GBP');
     setPaymentMethod(PaymentMethod.CASH);
     setDescription('');
     setReference('');

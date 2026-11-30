@@ -117,7 +117,7 @@ export async function deleteGuarantor(guarantorId: string): Promise<void> {
 }
 
 export function formatCrmDate(date: string): string {
-  return new Date(date).toLocaleDateString('en-US', {
+  return new Date(date).toLocaleDateString('en-GB', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -125,7 +125,7 @@ export function formatCrmDate(date: string): string {
 }
 
 export function formatCrmDateTime(date: string): string {
-  return new Date(date).toLocaleString('en-US', {
+  return new Date(date).toLocaleString('en-GB', {
     year: 'numeric',
     month: 'short',
     day: 'numeric',
@@ -135,9 +135,9 @@ export function formatCrmDateTime(date: string): string {
 }
 
 export function formatUsd(amount: number): string {
-  return new Intl.NumberFormat('en-US', {
+  return new Intl.NumberFormat('en-GB', {
     style: 'currency',
-    currency: 'USD',
+    currency: 'GBP',
     maximumFractionDigits: 0,
   }).format(amount);
 }

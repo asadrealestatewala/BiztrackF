@@ -31,7 +31,7 @@ import {
 
 function num(n: unknown): string {
   if (typeof n === 'number' && !Number.isNaN(n)) {
-    return new Intl.NumberFormat('en-US').format(Math.round(n * 100) / 100);
+    return new Intl.NumberFormat('en-GB').format(Math.round(n * 100) / 100);
   }
   return '0';
 }
