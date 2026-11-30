@@ -102,6 +102,7 @@ def register_all_models():
     from .whatsapp_template import WhatsAppTemplate
     from .tenant_whatsapp_settings import TenantWhatsAppSettings
     from .whatsapp_messaging import WhatsAppBroadcast, WhatsAppMessage, WhatsAppOptOut
+    from .platform_mail import PlatformMailMessage
 
     _ = (
         PasswordResetToken,
@@ -209,4 +210,5 @@ def register_all_models():
         WhatsAppMessage,
         WhatsAppBroadcast,
         WhatsAppOptOut,
+        PlatformMailMessage,
     )
