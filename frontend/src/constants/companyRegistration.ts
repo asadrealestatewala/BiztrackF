@@ -6,6 +6,6 @@ export const COMPANY_REGISTRATION = {
   registeredOfficeAddress:
     "7 Pristine Business Park, Newport Road, Woburn Sands, Milton Keynes, England, MK17 8UD",
   supportPhone: "+44 (UK Support)",
-  supportEmail: "support@biztrack.uk",
+  supportEmail: "hello@biztrack.uk",
   copyrightYear: 2026,
 } as const;
