@@ -117,6 +117,14 @@ export function LandingFooter() {
                   Contact
                 </a>
               </li>
+              <li>
+                <a
+                  href="/privacy"
+                  className="transition-colors hover:text-foreground"
+                >
+                  Privacy Policy
+                </a>
+              </li>
             </ul>
           </div>
           <div>

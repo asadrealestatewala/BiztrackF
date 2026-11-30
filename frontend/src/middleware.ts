@@ -5,6 +5,7 @@ const publicRoutes = [
   "/",
   "/login",
   "/signup",
+  "/privacy",
   "/client-portal",
   "/tutorial",
   "/api",

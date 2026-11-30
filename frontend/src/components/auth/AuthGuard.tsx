@@ -28,6 +28,7 @@ export default function AuthGuard({ children }: AuthGuardProps) {
       "/",
       "/about",
       "/contact",
+      "/privacy",
       "/login",
       "/signup",
       "/client-portal",
