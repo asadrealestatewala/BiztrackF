@@ -7,11 +7,16 @@ from .database_config import Base
 
 class Product(Base):
     __tablename__ = "products"
-    
+    # SKU is unique within a workspace, not across all workspaces
+    # (alembic d7e8f9a0b1c2).
+    __table_args__ = (
+        Index("uq_products_tenant_sku", "tenant_id", "sku", unique=True),
+    )
+
     id = Column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4, index=True)
     tenant_id = Column(UUID(as_uuid=True), ForeignKey("tenants.id"), nullable=False)
     name = Column(String, nullable=False)
-    sku = Column(String, unique=True, index=True)
+    sku = Column(String, index=True)
     description = Column(Text)
     category = Column(String)
     brand = Column(String)

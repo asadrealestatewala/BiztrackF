@@ -3,6 +3,7 @@ from datetime import datetime
 from typing import List, Optional
 
 from fastapi import HTTPException
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .....models.inventory_models import (
@@ -14,6 +15,7 @@ from .....models.inventory_models import (
     ProductCategory,
     WORKSHOP_CATEGORIES,
 )
+from .....config.inventory_models import Product as DBProduct
 from .....config.database import (
     get_products,
     get_product_by_id,
@@ -114,6 +116,38 @@ def convert_products_to_pydantic(db: Session, tenant_id: str, db_products):
         )
         for db_product in db_products
     ]
+
+
+def _sku_taken_detail(sku: str) -> str:
+    return (
+        f'SKU "{sku}" is already used by another product in your inventory. '
+        "Please enter a different SKU."
+    )
+
+
+def _ensure_sku_free(
+    db: Session, tenant_id: str, sku: Optional[str], exclude_id: Optional[str] = None
+) -> None:
+    """Reject a SKU that another product in this workspace already uses."""
+    if not sku:
+        return
+    query = db.query(DBProduct.id).filter(
+        DBProduct.tenant_id == tenant_id, DBProduct.sku == sku
+    )
+    if exclude_id:
+        query = query.filter(DBProduct.id != exclude_id)
+    if query.first() is not None:
+        raise HTTPException(status_code=409, detail=_sku_taken_detail(sku))
+
+
+def _integrity_error(db: Session, e: IntegrityError, sku: Optional[str]) -> HTTPException:
+    db.rollback()
+    if "sku" in str(getattr(e, "orig", e)).lower():
+        return HTTPException(status_code=409, detail=_sku_taken_detail(sku or ""))
+    return HTTPException(
+        status_code=400,
+        detail="Could not save the product because some details clash with existing data.",
+    )
 
 
 def get_allowed_category_values(
@@ -268,6 +302,10 @@ def create_pos_product(
     )
     if product_data.category not in allowed:
         raise HTTPException(status_code=400, detail="Invalid category")
+    product_data.sku = (product_data.sku or "").strip()
+    if not product_data.sku:
+        raise HTTPException(status_code=400, detail="SKU is required")
+    _ensure_sku_free(db, tenant_context["tenant_id"], product_data.sku)
     try:
         product_dict = product_data.dict()
 
@@ -326,7 +364,10 @@ def create_pos_product(
         return ProductResponse(product=pydantic_product)
     except HTTPException:
         raise
+    except IntegrityError as e:
+        raise _integrity_error(db, e, product_data.sku)
     except Exception as e:
+        db.rollback()
         raise HTTPException(status_code=500, detail=f"Error creating product: {str(e)}")
 
 
@@ -346,6 +387,11 @@ def update_pos_product(
         )
         if product_data.category not in allowed:
             raise HTTPException(status_code=400, detail="Invalid category")
+    if product_data.sku is not None:
+        product_data.sku = product_data.sku.strip()
+        if not product_data.sku:
+            raise HTTPException(status_code=400, detail="SKU is required")
+        _ensure_sku_free(db, tenant_context["tenant_id"], product_data.sku, product_id)
     try:
         product_dict = product_data.dict(exclude_unset=True)
         mapped_data = {}
@@ -397,7 +443,10 @@ def update_pos_product(
         return ProductResponse(product=pydantic_product)
     except HTTPException:
         raise
+    except IntegrityError as e:
+        raise _integrity_error(db, e, product_data.sku)
     except Exception as e:
+        db.rollback()
         raise HTTPException(status_code=500, detail=f"Error updating product: {str(e)}")
 
 

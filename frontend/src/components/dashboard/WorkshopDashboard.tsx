@@ -277,10 +277,25 @@ function StatCard({
 
 const MANUAL_ADJUSTMENTS_KEY = "workshop_manual_adjustments";
 
+// Manual adjustments are per company: each workspace keeps its own figures.
+function manualAdjustmentsKey(): string {
+  const tid = localStorage.getItem("currentTenantId") || "";
+  return tid ? `${MANUAL_ADJUSTMENTS_KEY}:${tid}` : MANUAL_ADJUSTMENTS_KEY;
+}
+
 function loadManualAdjustments(): { revenue: number; poSpend: number } {
   if (typeof window === "undefined") return { revenue: 0, poSpend: 0 };
   try {
-    const raw = localStorage.getItem(MANUAL_ADJUSTMENTS_KEY);
+    const key = manualAdjustmentsKey();
+    let raw = localStorage.getItem(key);
+    if (!raw && key !== MANUAL_ADJUSTMENTS_KEY) {
+      // Older versions kept one shared value: give it to the company that opens first.
+      raw = localStorage.getItem(MANUAL_ADJUSTMENTS_KEY);
+      if (raw) {
+        localStorage.setItem(key, raw);
+        localStorage.removeItem(MANUAL_ADJUSTMENTS_KEY);
+      }
+    }
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
@@ -297,7 +312,7 @@ function saveManualAdjustments(data: {
   poSpend: number;
 }) {
   if (typeof window === "undefined") return;
-  localStorage.setItem(MANUAL_ADJUSTMENTS_KEY, JSON.stringify(data));
+  localStorage.setItem(manualAdjustmentsKey(), JSON.stringify(data));
 }
 
 export default function WorkshopDashboard({

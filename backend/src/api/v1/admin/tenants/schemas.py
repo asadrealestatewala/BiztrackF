@@ -28,3 +28,18 @@ class TenantAdminUserCreate(BaseModel):
     role_id: str
     # Leave empty to have a random temporary password generated.
     password: Optional[str] = None
+
+
+class LinkedCompanyAdminCreate(BaseModel):
+    name: str
+    # Which login owns the new company. Defaults to the main company's first owner.
+    owner_user_id: Optional[str] = None
+
+
+class LinkToMainCompany(BaseModel):
+    main_tenant_id: str
+
+
+class ExistingUserLink(BaseModel):
+    email: str
+    role_id: str

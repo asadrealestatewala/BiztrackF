@@ -8,6 +8,7 @@ import { apiService } from "@/src/services/ApiService";
 import { extractErrorMessage } from "@/src/utils/errorUtils";
 import { useConfirm } from "@/src/contexts/ConfirmContext";
 import { DashboardLayout } from "../../../../components/layout";
+import LinkedCompaniesCard from "@/src/components/admin/LinkedCompaniesCard";
 import {
   Card,
   CardContent,
@@ -762,6 +763,11 @@ function TenantDetailsContent() {
                 </CardContent>
               </Card>
             </div>
+            <LinkedCompaniesCard
+              tenantId={tenantId}
+              tenantName={tenantDetails.tenant.name}
+              onChanged={() => void fetchTenantDetails()}
+            />
           </TabsContent>
 
           <TabsContent value="users" className="space-y-6">

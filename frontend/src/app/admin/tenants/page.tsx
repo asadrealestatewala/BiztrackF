@@ -412,6 +412,14 @@ function AdminTenantsContent() {
                   </Badge>
                 </div>
                 <CardDescription>{tenant.domain}</CardDescription>
+                {tenant.settings?.parent_tenant_id ? (
+                  <Badge variant="outline" className="w-fit">
+                    Linked to{" "}
+                    {tenants.find(
+                      (t) => t.id === tenant.settings.parent_tenant_id,
+                    )?.name || "a main company"}
+                  </Badge>
+                ) : null}
               </CardHeader>
               <CardContent className="space-y-4">
                 <div className="space-y-2">
