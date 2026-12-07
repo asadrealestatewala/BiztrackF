@@ -3,6 +3,7 @@ import { View, Text, FlatList, Pressable, RefreshControl } from 'react-native';
 import { appAlert, appConfirm, appError } from '../../../utils/appDialog';
 import * as Sharing from 'expo-sharing';
 import { useSidebarDrawer } from '../../../contexts/SidebarDrawerContext';
+import type { Vehicle } from '../../../models/workshop/Vehicle';
 import type { JobCard, JobCardCreate, JobCardUpdate } from '../../../models/workshop/JobCard';
 import {
   getJobCards,
@@ -10,6 +11,7 @@ import {
   updateJobCard,
   deleteJobCard,
   getTenantUsers,
+  getVehicles,
   downloadJobCardPdfToShare,
 } from '../../../services/workshop/workshopMobileApi';
 import { extractErrorMessage } from '../../../utils/errorUtils';
@@ -46,6 +48,8 @@ export function MobileWorkshopJobCardsScreen() {
   const [modalOpen, setModalOpen] = useState(false);
   const [editing, setEditing] = useState<JobCard | null>(null);
   const [userPick, setUserPick] = useState(false);
+  const [vehiclePick, setVehiclePick] = useState(false);
+  const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [users, setUsers] = useState<
     { id: string; name?: string; username?: string }[]
   >([]);
@@ -79,6 +83,11 @@ export function MobileWorkshopJobCardsScreen() {
   const loadRefs = useCallback(async () => {
     const u = await getTenantUsers();
     setUsers(u);
+    try {
+      setVehicles(await getVehicles());
+    } catch {
+      setVehicles([]);
+    }
   }, []);
 
   const load = useCallback(async () => {
@@ -257,6 +266,14 @@ export function MobileWorkshopJobCardsScreen() {
     }
   };
 
+  const vehicleItems = vehicles.map((v) => ({
+    id: v.id,
+    label:
+      [v.registration_number, v.make, v.model, v.year].filter(Boolean).join(' · ') ||
+      v.vin ||
+      v.id,
+  }));
+
   const userItems = users.map((u) => ({
     id: u.id,
     label: u.name || u.username || u.id,
@@ -346,6 +363,28 @@ export function MobileWorkshopJobCardsScreen() {
       )}
 
       <PickerModal
+        visible={vehiclePick}
+        title="Select vehicle"
+        items={vehicleItems}
+        onSelect={(x) => {
+          const v = vehicles.find((veh) => veh.id === x.id);
+          if (!v) return;
+          setForm((f) => ({
+            ...f,
+            vehicle_make: v.make ?? '',
+            vehicle_model: v.model ?? '',
+            vehicle_year: v.year ?? '',
+            vehicle_vin: v.vin ?? '',
+            vehicle_color: v.color ?? '',
+            vehicle_reg: v.registration_number ?? '',
+            vehicle_mileage: v.mileage ?? '',
+            vehicle_engine_number: v.engine_number ?? '',
+          }));
+        }}
+        onClose={() => setVehiclePick(false)}
+      />
+
+      <PickerModal
         visible={userPick}
         title="Assign to"
         items={[{ id: '', label: 'None' }, ...userItems]}
@@ -382,7 +421,12 @@ export function MobileWorkshopJobCardsScreen() {
         />
         <WorkshopChipSelect label="Status" options={[...JC_STATUSES]} value={form.status} onChange={(s) => setForm((f) => ({ ...f, status: s }))} />
         <WorkshopChipSelect label="Priority" options={[...PRIORITIES]} value={form.priority} onChange={(s) => setForm((f) => ({ ...f, priority: s }))} />
-        <WorkshopFieldLabel>Vehicle</WorkshopFieldLabel>
+        <WorkshopPickerField
+          label="Vehicle"
+          value={vehicleLabel || form.vehicle_reg}
+          placeholder="Select an existing vehicle"
+          onPress={() => setVehiclePick(true)}
+        />
         <WorkshopTextInput placeholder="Registration" value={form.vehicle_reg} onChangeText={(v) => setForm((f) => ({ ...f, vehicle_reg: v }))} />
         <WorkshopTextInput placeholder="VIN" value={form.vehicle_vin} onChangeText={(v) => setForm((f) => ({ ...f, vehicle_vin: v }))} />
         <View style={{ flexDirection: 'row', gap: 8 }}>
