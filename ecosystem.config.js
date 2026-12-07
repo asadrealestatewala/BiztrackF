@@ -1,4 +1,5 @@
 // PM2 apps use default pm2 logs (~/.pm2/logs) so rebuilds can't break spawning.
+// Deploys reload these without downtime: see scripts/switch-over.sh.
 module.exports = {
   apps: [
     {
@@ -22,11 +23,18 @@ module.exports = {
       kill_timeout: 10000,
     },
     {
+      // Runs the release that scripts/switch-over.sh points this link at.
+      // Two cluster instances let `pm2 reload` swap them one at a time, so
+      // the site keeps answering during a deploy.
       name: 'biztrack-frontend',
       script: 'server.js',
-      cwd: './frontend/.next/standalone',
-      instances: 1,
-      exec_mode: 'fork',
+      cwd: './.deploy/frontend-current',
+      instances: 2,
+      exec_mode: 'cluster',
+      // Wait for a new instance to listen before stopping the old one, and
+      // give in-flight requests time to finish.
+      listen_timeout: 30000,
+      kill_timeout: 15000,
       env: {
         NODE_ENV: 'production',
         PORT: 3000,

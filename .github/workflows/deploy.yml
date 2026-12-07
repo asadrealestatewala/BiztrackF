@@ -31,8 +31,14 @@ jobs:
               - 'ecosystem.config.js'
               - 'scripts/ensure-uv.sh'
               - 'scripts/deploy-backend-uv.sh'
+              - 'scripts/run-migrations.sh'
+              - 'scripts/roll-backend-workers.py'
+              - 'scripts/switch-over.sh'
             frontend:
               - 'frontend/**'
+              - 'ecosystem.config.js'
+              - 'scripts/build-frontend-release.sh'
+              - 'scripts/switch-over.sh'
             migrations:
               - 'backend/alembic/versions/**'
               - '!backend/alembic/versions/.gitkeep'
@@ -75,6 +81,7 @@ jobs:
           TARGET="${DEPLOY_PATH:-/opt/biztrack}"
           rsync -avz --delete \
             --exclude='.git/' \
+            --exclude='/.deploy/' \
             --exclude='.github/' \
             --exclude='.vscode/' \
             --exclude='desktop' \
@@ -225,7 +232,7 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
-      - name: Install dependencies and build frontend
+      - name: Build frontend release (live site keeps serving)
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
@@ -234,7 +241,8 @@ jobs:
           HOST="${SERVER_HOST:-81.17.101.93}"
           USER="${SERVER_USER:-root}"
           TARGET="${DEPLOY_PATH:-/opt/biztrack}"
-          ssh -o StrictHostKeyChecking=no "${USER}@${HOST}" "TARGET='${TARGET}' bash" << 'ENDSSH'
+          SHORT_SHA="${GITHUB_SHA::7}"
+          ssh -o StrictHostKeyChecking=no "${USER}@${HOST}" "TARGET='${TARGET}' SHORT_SHA='${SHORT_SHA}' bash" << 'ENDSSH'
             set -euo pipefail
             cd "${TARGET}/frontend"
             # Host the Android APK on our own server. The source URL lives in
@@ -254,18 +262,9 @@ jobs:
                 echo "Warning: could not download Android APK; keeping existing file" >&2
               fi
             fi
-            npm ci
-            npm run build
-            node scripts/prepare-standalone.js
-            if [ ! -d .next/standalone/.next/static ]; then
-              echo "Missing .next/standalone/.next/static after prepare-standalone"
-              exit 1
-            fi
-            if [ ! -d .next/standalone/public ]; then
-              echo "Missing .next/standalone/public after prepare-standalone"
-              exit 1
-            fi
-            echo "Frontend build complete"
+            # Build into a separate release folder and smoke-test it. The live
+            # site keeps running the previous release until switch-over.
+            bash "${TARGET}/scripts/build-frontend-release.sh" "${TARGET}" "${SHORT_SHA}"
           ENDSSH
 
   restart-services:
@@ -278,30 +277,23 @@ jobs:
         with:
           ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
 
-      - name: Restart PM2 services
+      - name: Switch over without downtime (rolling reload)
         env:
           SERVER_HOST: ${{ secrets.SERVER_HOST }}
           SERVER_USER: ${{ secrets.SERVER_USER }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+          BACKEND_CHANGED: ${{ needs.check-changes.outputs.backend }}
+          FRONTEND_CHANGED: ${{ needs.check-changes.outputs.frontend }}
         run: |
           HOST="${SERVER_HOST:-81.17.101.93}"
           USER="${SERVER_USER:-root}"
           TARGET="${DEPLOY_PATH:-/opt/biztrack}"
-          ssh -o StrictHostKeyChecking=no "${USER}@${HOST}" "TARGET='${TARGET}' bash" << 'ENDSSH'
+          ssh -o StrictHostKeyChecking=no "${USER}@${HOST}" "TARGET='${TARGET}' BACKEND_CHANGED='${BACKEND_CHANGED}' FRONTEND_CHANGED='${FRONTEND_CHANGED}' bash" << 'ENDSSH'
             set -euo pipefail
-            cd "${TARGET}"
-            mkdir -p "frontend/.next/standalone/logs" "backend/logs"
-            pm2 delete biztrack-backend biztrack-frontend 2>/dev/null || true
-            pm2 start ecosystem.config.js --update-env
-            pm2 save
-            for app in biztrack-backend biztrack-frontend; do
-              pid="$(pm2 pid "${app}" 2>/dev/null || true)"
-              if [ -z "${pid}" ] || [ "${pid}" = "0" ]; then
-                echo "PM2 app ${app} failed to start"
-                exit 1
-              fi
-            done
-            echo "Services restarted"
+            mkdir -p "${TARGET}/backend/logs"
+            # Only what changed is reloaded, one process at a time. See the
+            # script for how each side stays up.
+            bash "${TARGET}/scripts/switch-over.sh" "${TARGET}" "${BACKEND_CHANGED}" "${FRONTEND_CHANGED}"
           ENDSSH
 
   health-check:

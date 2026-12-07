@@ -14,9 +14,11 @@ if [ ! -f .env ]; then
   exit 1
 fi
 
-echo "Stopping backend before migrations..."
-pm2 stop biztrack-backend 2>/dev/null || true
-sleep 2
+# The backend keeps serving while migrations run (zero-downtime deploys), and
+# the new code only goes live after they finish. So every migration must work
+# with BOTH the old and the new code: add tables/columns (nullable or with a
+# default) freely; rename or drop things in two steps, over two deploys
+# (stop using it first, remove it in a later deploy).
 pkill -f 'alembic upgrade head' 2>/dev/null || true
 
 echo "Running Alembic migrations..."
