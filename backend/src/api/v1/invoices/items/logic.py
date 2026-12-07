@@ -257,6 +257,8 @@ def create_invoice_endpoint(
             })
 
         db_invoice.items = invoice_items
+        db_invoice.totalPaid = 0.0
+        db_invoice.balance = db_invoice.total or 0.0
 
         from .....services.inventory_sync_service import InventorySyncService
         from .....config.inventory_models import Product as ProductORM
@@ -637,6 +639,7 @@ def update_invoice_endpoint(
             invoice.taxAmount = totals["taxAmount"]
             invoice.vatRate = totals["vatRate"]
             invoice.total = totals["total"]
+            invoice.balance = round(max((invoice.total or 0) - (invoice.totalPaid or 0), 0), 2)
 
         if "items" in update_data:
             from .....services.inventory_sync_service import InventorySyncService

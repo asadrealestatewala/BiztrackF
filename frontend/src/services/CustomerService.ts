@@ -41,6 +41,8 @@ export interface Customer {
   customerStatus: "active" | "inactive" | "blocked";
   creditLimit: number;
   currentBalance: number;
+  /** Money still owed on this customer's invoices (worked out by the server). */
+  outstandingBalance?: number;
   paymentTerms: "Credit" | "Card" | "Cash" | "Due Payments";
   assignedToId?: string;
   notes?: string;
@@ -98,6 +100,50 @@ export interface CustomersResponse {
   total: number;
 }
 
+export interface CustomerAccountOpenInvoice {
+  id: string;
+  invoiceNumber?: string;
+  issueDate?: string;
+  dueDate?: string;
+  status?: string;
+  total: number;
+  paid: number;
+  outstanding: number;
+  vehicleReg?: string | null;
+}
+
+export interface CustomerAccountStatementEntry {
+  date?: string;
+  type: "invoice" | "payment";
+  reference?: string;
+  description: string;
+  invoiceId?: string;
+  debit: number;
+  credit: number;
+  balance: number;
+}
+
+export interface CustomerAccount {
+  customerId: string;
+  customerName: string;
+  creditLimit: number;
+  totalInvoiced: number;
+  totalPaid: number;
+  outstanding: number;
+  overdue: number;
+  availableCredit?: number | null;
+  openInvoices: CustomerAccountOpenInvoice[];
+  statement: CustomerAccountStatementEntry[];
+}
+
+export interface CustomerPaymentCreate {
+  amount: number;
+  paymentMethod: string;
+  paymentDate?: string;
+  reference?: string;
+  notes?: string;
+}
+
 // Shared Customer Service - Can be used by both CRM and Invoice modules
 export class CustomerService {
   private static baseUrl = "/crm/customers"; // Primary endpoint
@@ -122,6 +168,20 @@ export class CustomerService {
       `${this.baseUrl}?${params.toString()}`,
     );
     return response;
+  }
+
+  static async getCustomerAccount(id: string): Promise<CustomerAccount> {
+    return apiService.get(`${this.baseUrl}/${id}/account`);
+  }
+
+  static async recordCustomerPayment(
+    id: string,
+    payment: CustomerPaymentCreate,
+  ): Promise<{
+    allocations: { invoiceId: string; invoiceNumber: string; amount: number }[];
+    account: CustomerAccount;
+  }> {
+    return apiService.post(`${this.baseUrl}/${id}/payments`, payment);
   }
 
   static async getCustomerById(id: string): Promise<Customer> {

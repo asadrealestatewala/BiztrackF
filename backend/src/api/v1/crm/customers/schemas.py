@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field, field_validator, model_validator
-from typing import Optional, List, Any
+from typing import Optional, List, Any, Dict
 from datetime import datetime
 from uuid import UUID
 
@@ -118,6 +118,8 @@ class CustomerResponse(CustomerBase):
     isActive: bool
     createdAt: datetime
     updatedAt: datetime
+    # Worked out from invoices and payments (not stored); set on the list endpoint.
+    outstandingBalance: Optional[float] = None
 
     @model_validator(mode='before')
     @classmethod
@@ -159,3 +161,52 @@ class CustomerStatsResponse(BaseModel):
     individual_customers: int
     business_customers: int
     recent_customers: int
+
+
+class CustomerPaymentCreate(BaseModel):
+    amount: float = Field(..., gt=0)
+    paymentMethod: str = "cash"
+    paymentDate: Optional[str] = None
+    reference: Optional[str] = None
+    notes: Optional[str] = None
+
+
+class AccountOpenInvoice(BaseModel):
+    id: str
+    invoiceNumber: Optional[str] = None
+    issueDate: Optional[datetime] = None
+    dueDate: Optional[datetime] = None
+    status: Optional[str] = None
+    total: float
+    paid: float
+    outstanding: float
+    vehicleReg: Optional[str] = None
+
+
+class AccountStatementEntry(BaseModel):
+    date: Optional[datetime] = None
+    type: str
+    reference: Optional[str] = None
+    description: str
+    invoiceId: Optional[str] = None
+    debit: float
+    credit: float
+    balance: float
+
+
+class CustomerAccountResponse(BaseModel):
+    customerId: str
+    customerName: str
+    creditLimit: float
+    totalInvoiced: float
+    totalPaid: float
+    outstanding: float
+    overdue: float
+    availableCredit: Optional[float] = None
+    openInvoices: List[AccountOpenInvoice]
+    statement: List[AccountStatementEntry]
+
+
+class CustomerPaymentResult(BaseModel):
+    allocations: List[Dict[str, Any]]
+    account: CustomerAccountResponse
