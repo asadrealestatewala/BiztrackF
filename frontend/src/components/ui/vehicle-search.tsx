@@ -52,14 +52,16 @@ export function VehicleSearch({
 
   useEffect(() => {
     const searchVehicles = async () => {
-      if (searchQuery.trim().length < 1) {
-        setVehicles([]);
-        return;
-      }
+      // With no query, list the most recently used vehicles so existing
+      // vehicles are visible as soon as the field is opened.
+      const q = searchQuery.trim();
+      if (!isOpen && q.length < 1) return;
       setLoading(true);
       try {
         const data = await apiService.get(
-          `/vehicles?search=${encodeURIComponent(searchQuery.trim())}&limit=20`,
+          q
+            ? `/vehicles?search=${encodeURIComponent(q)}&limit=50`
+            : `/vehicles?limit=50`,
         );
         setVehicles(Array.isArray(data) ? data : []);
       } catch {
@@ -70,7 +72,7 @@ export function VehicleSearch({
     };
     const t = setTimeout(searchVehicles, 300);
     return () => clearTimeout(t);
-  }, [searchQuery]);
+  }, [searchQuery, isOpen]);
 
   useEffect(() => {
     setSelectedVehicle(value || null);
@@ -174,7 +176,7 @@ export function VehicleSearch({
                 </div>
               ) : (
                 <div className="p-4 text-center text-gray-500">
-                  Type to search vehicles
+                  No vehicles yet. Use New to add one.
                 </div>
               )}
             </CardContent>
