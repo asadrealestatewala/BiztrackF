@@ -23,8 +23,12 @@ class InvoiceCustomization(Base):
     company_website = Column(String, nullable=True)
     
     # Payment details
+    bank_account_name = Column(String, nullable=True)
+    bank_name = Column(String, nullable=True)
     bank_sort_code = Column(String, nullable=True)
     bank_account_number = Column(String, nullable=True)
+    bank_iban = Column(String, nullable=True)
+    bank_swift_bic = Column(String, nullable=True)
     payment_instructions = Column(Text, nullable=True)
     
     # Invoice styling

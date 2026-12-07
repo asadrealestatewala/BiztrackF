@@ -12,8 +12,12 @@ class InvoiceCustomizationBase(BaseModel):
     company_phone: Optional[str] = None
     company_email: Optional[str] = None
     company_website: Optional[str] = None
+    bank_account_name: Optional[str] = None
+    bank_name: Optional[str] = None
     bank_sort_code: Optional[str] = None
     bank_account_number: Optional[str] = None
+    bank_iban: Optional[str] = None
+    bank_swift_bic: Optional[str] = None
     payment_instructions: Optional[str] = None
     primary_color: str = "#1e40af"
     secondary_color: str = "#6b7280"
@@ -45,8 +49,12 @@ class InvoiceCustomizationUpdate(BaseModel):
     company_phone: Optional[str] = None
     company_email: Optional[str] = None
     company_website: Optional[str] = None
+    bank_account_name: Optional[str] = None
+    bank_name: Optional[str] = None
     bank_sort_code: Optional[str] = None
     bank_account_number: Optional[str] = None
+    bank_iban: Optional[str] = None
+    bank_swift_bic: Optional[str] = None
     payment_instructions: Optional[str] = None
     primary_color: Optional[str] = None
     secondary_color: Optional[str] = None

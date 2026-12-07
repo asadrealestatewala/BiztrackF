@@ -56,8 +56,12 @@ export function InvoiceCustomizationDialog({
     company_phone: "",
     company_email: "",
     company_website: "",
+    bank_account_name: "",
+    bank_name: "",
     bank_sort_code: "",
     bank_account_number: "",
+    bank_iban: "",
+    bank_swift_bic: "",
     payment_instructions: "Make all payments to your company name",
     primary_color: "#1e40af",
     secondary_color: "#6b7280",
@@ -96,8 +100,12 @@ export function InvoiceCustomizationDialog({
         company_phone: data.company_phone || "",
         company_email: data.company_email || "",
         company_website: data.company_website || "",
+        bank_account_name: data.bank_account_name || "",
+        bank_name: data.bank_name || "",
         bank_sort_code: data.bank_sort_code || "",
         bank_account_number: data.bank_account_number || "",
+        bank_iban: data.bank_iban || "",
+        bank_swift_bic: data.bank_swift_bic || "",
         payment_instructions:
           data.payment_instructions || "Make all payments to your company name",
         primary_color: data.primary_color,
@@ -422,6 +430,35 @@ export function InvoiceCustomizationDialog({
                   </Select>
                 </div>
 
+                <p className="text-sm text-muted-foreground">
+                  Bank details appear in the invoice footer. Leave a field
+                  blank to keep it off the invoice.
+                </p>
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="bank_account_name">Account Name</Label>
+                    <Input
+                      id="bank_account_name"
+                      value={formData.bank_account_name}
+                      onChange={(e) =>
+                        handleInputChange("bank_account_name", e.target.value)
+                      }
+                      placeholder="Your Company Ltd"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="bank_name">Bank Name</Label>
+                    <Input
+                      id="bank_name"
+                      value={formData.bank_name}
+                      onChange={(e) =>
+                        handleInputChange("bank_name", e.target.value)
+                      }
+                      placeholder="Barclays"
+                    />
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <Label htmlFor="bank_sort_code">Sort Code</Label>
@@ -443,6 +480,31 @@ export function InvoiceCustomizationDialog({
                         handleInputChange("bank_account_number", e.target.value)
                       }
                       placeholder="42798297"
+                    />
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="bank_iban">IBAN (optional)</Label>
+                    <Input
+                      id="bank_iban"
+                      value={formData.bank_iban}
+                      onChange={(e) =>
+                        handleInputChange("bank_iban", e.target.value)
+                      }
+                      placeholder="GB29 NWBK 6016 1331 9268 19"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="bank_swift_bic">SWIFT / BIC (optional)</Label>
+                    <Input
+                      id="bank_swift_bic"
+                      value={formData.bank_swift_bic}
+                      onChange={(e) =>
+                        handleInputChange("bank_swift_bic", e.target.value)
+                      }
+                      placeholder="NWBKGB2L"
                     />
                   </div>
                 </div>

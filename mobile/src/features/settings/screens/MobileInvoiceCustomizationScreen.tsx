@@ -28,8 +28,12 @@ export function MobileInvoiceCustomizationScreen() {
     company_phone: '',
     company_email: '',
     company_website: '',
+    bank_account_name: '',
+    bank_name: '',
     bank_sort_code: '',
     bank_account_number: '',
+    bank_iban: '',
+    bank_swift_bic: '',
     payment_instructions: '',
     default_payment_instructions: '',
     footer_text: '',
@@ -47,8 +51,12 @@ export function MobileInvoiceCustomizationScreen() {
         company_phone: res.company_phone || '',
         company_email: res.company_email || '',
         company_website: res.company_website || '',
+        bank_account_name: res.bank_account_name || '',
+        bank_name: res.bank_name || '',
         bank_sort_code: res.bank_sort_code || '',
         bank_account_number: res.bank_account_number || '',
+        bank_iban: res.bank_iban || '',
+        bank_swift_bic: res.bank_swift_bic || '',
         payment_instructions: res.payment_instructions || '',
         default_payment_instructions: res.default_payment_instructions || '',
         footer_text: res.footer_text || '',
@@ -160,6 +168,18 @@ export function MobileInvoiceCustomizationScreen() {
           <Text style={{ fontSize: 12, fontWeight: '800', color: WS.textLight, letterSpacing: 1, marginBottom: 14 }}>
             BANKING DETAILS
           </Text>
+          <WorkshopFieldLabel>Account Name</WorkshopFieldLabel>
+          <WorkshopTextInput
+            value={data.bank_account_name}
+            onChangeText={(t) => setData({ ...data, bank_account_name: t })}
+            placeholder="Your Company Ltd"
+          />
+          <WorkshopFieldLabel>Bank Name</WorkshopFieldLabel>
+          <WorkshopTextInput
+            value={data.bank_name}
+            onChangeText={(t) => setData({ ...data, bank_name: t })}
+            placeholder="Barclays"
+          />
           <WorkshopFieldLabel>Sort Code</WorkshopFieldLabel>
           <WorkshopTextInput
             value={data.bank_sort_code}
@@ -172,6 +192,20 @@ export function MobileInvoiceCustomizationScreen() {
             onChangeText={(t) => setData({ ...data, bank_account_number: t })}
             placeholder="12345678"
             keyboardType="number-pad"
+          />
+          <WorkshopFieldLabel>IBAN (optional)</WorkshopFieldLabel>
+          <WorkshopTextInput
+            value={data.bank_iban}
+            onChangeText={(t) => setData({ ...data, bank_iban: t })}
+            placeholder="GB29 NWBK 6016 1331 9268 19"
+            autoCapitalize="characters"
+          />
+          <WorkshopFieldLabel>SWIFT / BIC (optional)</WorkshopFieldLabel>
+          <WorkshopTextInput
+            value={data.bank_swift_bic}
+            onChangeText={(t) => setData({ ...data, bank_swift_bic: t })}
+            placeholder="NWBKGB2L"
+            autoCapitalize="characters"
           />
           <WorkshopFieldLabel>Default Currency</WorkshopFieldLabel>
           <WorkshopTextInput
