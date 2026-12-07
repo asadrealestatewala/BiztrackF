@@ -17,6 +17,7 @@ import requests
 from PIL import Image as PILImage
 import base64
 from ...core.currency import format_currency
+from xml.sax.saxutils import escape
 
 FRONTEND_COLORS = {
     'primary': '#1e40af',
@@ -44,60 +45,102 @@ def hex_to_color(hex_color: str):
     r, g, b = int(hex_color[0:2], 16), int(hex_color[2:4], 16), int(hex_color[4:6], 16)
     return colors.Color(r/255.0, g/255.0, b/255.0)
 
+PLACEHOLDER_PAYMENT_INSTRUCTIONS = "make all payments to your company name"
+
+
+def _format_sort_code(value: str) -> str:
+    digits = "".join(ch for ch in value if ch.isdigit())
+    if len(digits) == 6:
+        return f"{digits[0:2]}-{digits[2:4]}-{digits[4:6]}"
+    return value.strip()
+
+
+def get_payment_footer_lines(footer_content: Optional[Dict[str, Any]]) -> List[str]:
+    """Payment instructions and bank details for the invoice footer.
+
+    Empty fields are left out. The old placeholder text "Make all payments to
+    your company name" is replaced with the real company name.
+    """
+    fc = footer_content or {}
+    lines: List[str] = []
+
+    instructions = _clean(fc.get('payment_instructions'))
+    if instructions.lower().rstrip('.') == PLACEHOLDER_PAYMENT_INSTRUCTIONS:
+        payee = _clean(fc.get('bank_account_name')) or _clean(fc.get('company_name'))
+        instructions = f"Make all payments to {payee}" if payee else ""
+    if instructions:
+        lines.append(f"Payment Instructions: {instructions}")
+
+    first = []
+    for label, key in (("Account Name", 'bank_account_name'), ("Bank", 'bank_name')):
+        value = _clean(fc.get(key))
+        if value:
+            first.append(f"{label}: {value}")
+    sort_code = _clean(fc.get('bank_sort_code'))
+    if sort_code:
+        first.append(f"Sort Code: {_format_sort_code(sort_code)}")
+    account_no = _clean(fc.get('bank_account_number'))
+    if account_no:
+        first.append(f"Account No: {account_no}")
+
+    second = []
+    iban = _clean(fc.get('bank_iban'))
+    if iban:
+        second.append(f"IBAN: {iban.upper()}")
+    swift = _clean(fc.get('bank_swift_bic'))
+    if swift:
+        second.append(f"SWIFT/BIC: {swift.upper()}")
+
+    if first:
+        lines.append("Bank Details: " + "   |   ".join(first))
+    if second:
+        lines.append(("" if first else "Bank Details: ") + "   |   ".join(second))
+    return lines
+
+
+def _draw_centered(canvas, text: str, y: float, font: str, size: float, max_width: float) -> None:
+    while size > 6 and canvas.stringWidth(text, font, size) > max_width:
+        size -= 0.5
+    canvas.setFont(font, size)
+    width = canvas.stringWidth(text, font, size)
+    page_width = A4[0]
+    canvas.drawString((page_width - width) / 2, y, text)
+
+
 def draw_footer(canvas, doc, footer_content):
     page_width, page_height = A4
-    
+
     footer_content = footer_content or {}
-    
-    footer_bg_color = footer_content.get('footer_background_color', '#1e3a8a')
+
+    footer_bg_color = footer_content.get('footer_background_color') or '#1e3a8a'
     if not footer_bg_color.startswith('#'):
         footer_bg_color = '#' + footer_bg_color
+    box_bottom = 0.5*inch
+    box_height = 2*inch
     canvas.setFillColor(hex_to_color(footer_bg_color))
-    canvas.rect(
-        0.5*inch,
-        0.5*inch,
-        page_width - 1*inch,
-        2*inch,
-        fill=1,
-        stroke=0
-    )
-    
-    canvas.setFillColor(colors.white)
-    canvas.setFont('Helvetica', 9)
-    
-    thank_you = footer_content.get('thank_you_message', 'Thank you for your business!')
-    enquiry_msg = footer_content.get('enquiry_message', 'Should you have any enquiries concerning this invoice,')
-    contact_msg = footer_content.get('contact_message', 'please contact us at your convenience.')
-    
-    y1 = 0.5*inch + 1.2*inch
-    text_width1 = canvas.stringWidth(thank_you, 'Helvetica', 9)
-    x1 = (page_width - text_width1) / 2
-    canvas.drawString(x1, y1, thank_you)
-    
-    y2 = 0.5*inch + 0.9*inch
-    text_width2 = canvas.stringWidth(enquiry_msg, 'Helvetica', 9)
-    x2 = (page_width - text_width2) / 2
-    canvas.drawString(x2, y2, enquiry_msg)
-    
-    y3 = 0.5*inch + 0.6*inch
-    text_width3 = canvas.stringWidth(contact_msg, 'Helvetica', 9)
-    x3 = (page_width - text_width3) / 2
-    canvas.drawString(x3, y3, contact_msg)
-    
-    payment_instructions = footer_content.get('payment_instructions')
-    if payment_instructions:
-        canvas.setFont('Helvetica', 8)
-        payment_text = f"Payment Instructions: {payment_instructions}"
-        payment_width = canvas.stringWidth(payment_text, 'Helvetica', 8)
-        x_payment = (page_width - payment_width) / 2
-        y_payment = 0.5*inch + 0.3*inch
-        canvas.drawString(x_payment, y_payment, payment_text)
+    canvas.rect(0.5*inch, box_bottom, page_width - 1*inch, box_height, fill=1, stroke=0)
 
-    powered_by = "Powered by Biztrack.uk"
-    canvas.setFont('Helvetica', 8)
-    powered_width = canvas.stringWidth(powered_by, 'Helvetica', 8)
-    x_powered = (page_width - powered_width) / 2
-    canvas.drawString(x_powered, 0.5*inch + 0.15*inch, powered_by)
+    canvas.setFillColor(colors.white)
+    max_width = page_width - 1.4*inch
+
+    thank_you = footer_content.get('thank_you_message') or 'Thank you for your business!'
+    enquiry_msg = footer_content.get('enquiry_message') or 'Should you have any enquiries concerning this invoice,'
+    contact_msg = footer_content.get('contact_message') or 'please contact us at your convenience.'
+
+    lines = [(thank_you, 'Helvetica', 9), (enquiry_msg, 'Helvetica', 9), (contact_msg, 'Helvetica', 9)]
+    payment_lines = get_payment_footer_lines(footer_content)
+    for i, text in enumerate(payment_lines):
+        font = 'Helvetica-Bold' if text.startswith('Bank Details') else 'Helvetica'
+        lines.append((text, font, 8))
+
+    # Lay the lines out from the top of the box, leaving room for "Powered by".
+    top = box_bottom + box_height - 0.3*inch
+    bottom = box_bottom + 0.35*inch
+    step = min(0.3*inch, (top - bottom) / max(len(lines) - 1, 1))
+    for i, (text, font, size) in enumerate(lines):
+        _draw_centered(canvas, text, top - i*step, font, size, max_width)
+
+    _draw_centered(canvas, "Powered by Biztrack.uk", box_bottom + 0.15*inch, 'Helvetica', 8, max_width)
 
 def get_customization_colors(customization: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     if not customization:
@@ -335,44 +378,146 @@ def create_customer_section(invoice, styles: Dict[str, ParagraphStyle]) -> List:
     
     return elements
 
-def create_vehicle_section(invoice, customization: Optional[Dict[str, Any]], styles: Dict[str, ParagraphStyle]) -> List:
+VEHICLE_FIELDS = (
+    # (label, keys to look for in job card vehicle_info / vehicle record)
+    ("Registration", ("registration_number", "registration", "reg")),
+    ("Make", ("make",)),
+    ("Model", ("model",)),
+    ("Year", ("year",)),
+    ("Colour", ("color", "colour")),
+    ("Mileage", ("mileage",)),
+    ("VIN", ("vin",)),
+    ("Engine No.", ("engine_number", "engine_no")),
+)
+
+
+def _clean(value: Any) -> str:
+    if value is None:
+        return ""
+    text = str(value).strip()
+    return "" if text.lower() in ("none", "null", "-") else text
+
+
+def _format_mileage(value: str) -> str:
+    """UK format: thousands separator and 'miles' when the value is a plain number."""
+    raw = value.replace(",", "").strip()
+    try:
+        number = float(raw)
+    except ValueError:
+        return value
+    if number.is_integer():
+        return f"{int(number):,} miles"
+    return f"{number:,.1f} miles"
+
+
+def get_invoice_vehicle_details(invoice, db: Optional[Session]) -> Dict[str, str]:
+    """Collect vehicle details for an invoice.
+
+    Uses the linked job card's vehicle_info first (it reflects the vehicle at
+    the time of the job, e.g. mileage), then fills any gaps from the
+    workspace's vehicle record with the same registration. Empty fields are
+    left out.
+    """
+    sources: List[Dict[str, Any]] = []
+    reg = _clean(getattr(invoice, "vehicleReg", None))
+
+    if db is not None:
+        try:
+            from ...config.job_card_models import JobCard
+            job_card = None
+            job_card_id = getattr(invoice, "jobCardId", None)
+            if job_card_id:
+                job_card = db.query(JobCard).filter(
+                    JobCard.id == job_card_id,
+                    JobCard.tenant_id == invoice.tenant_id,
+                ).first()
+            if job_card is None and getattr(invoice, "id", None):
+                job_card = db.query(JobCard).filter(
+                    JobCard.invoice_id == invoice.id,
+                    JobCard.tenant_id == invoice.tenant_id,
+                ).first()
+            vi = getattr(job_card, "vehicle_info", None) if job_card else None
+            if isinstance(vi, dict):
+                sources.append(vi)
+                if not reg:
+                    reg = _clean(vi.get("registration_number"))
+        except Exception:
+            pass
+
+        if reg:
+            try:
+                from sqlalchemy import func
+                from ...config.vehicle_models import Vehicle
+                norm = reg.replace(" ", "").upper()
+                vehicle = db.query(Vehicle).filter(
+                    Vehicle.tenant_id == invoice.tenant_id,
+                    func.upper(func.replace(Vehicle.registration_number, " ", "")) == norm,
+                ).order_by(Vehicle.is_active.desc(), Vehicle.updated_at.desc()).first()
+                if vehicle is not None:
+                    sources.append({
+                        "registration_number": vehicle.registration_number,
+                        "make": vehicle.make,
+                        "model": vehicle.model,
+                        "year": vehicle.year,
+                        "color": vehicle.color,
+                        "mileage": vehicle.mileage,
+                        "vin": vehicle.vin,
+                        "engine_number": vehicle.engine_number,
+                    })
+            except Exception:
+                pass
+
+    details: Dict[str, str] = {}
+    for label, keys in VEHICLE_FIELDS:
+        value = ""
+        if label == "Registration" and reg:
+            value = reg.upper()
+        else:
+            for src in sources:
+                for key in keys:
+                    value = _clean(src.get(key))
+                    if value:
+                        break
+                if value:
+                    break
+        if not value:
+            continue
+        if label == "Mileage":
+            value = _format_mileage(value)
+        elif label in ("Registration", "VIN"):
+            value = value.upper()
+        details[label] = value
+    return details
+
+
+def create_vehicle_section(invoice, customization: Optional[Dict[str, Any]], styles: Dict[str, ParagraphStyle], db: Optional[Session] = None) -> List:
     elements = []
-    
+
     if customization and not customization.get('show_vehicle_info', True):
         return elements
-    has_vehicle_data = any([
-        hasattr(invoice, 'vehicleReg') and invoice.vehicleReg,
-    ])
-    
-    if not has_vehicle_data:
+
+    details = get_invoice_vehicle_details(invoice, db)
+    if not details:
         return elements
-    
+
     elements.append(Paragraph("Vehicle Information", styles['header']))
-    
-    vehicle_data = []
-    if hasattr(invoice, 'vehicleReg') and invoice.vehicleReg:
-        vehicle_data.append(f"Registration: {invoice.vehicleReg}")
-    
-    if vehicle_data:
-        vehicle_table_data = []
-        for i in range(0, len(vehicle_data), 2):
-            row = [vehicle_data[i]]
-            if i + 1 < len(vehicle_data):
-                row.append(vehicle_data[i + 1])
-            else:
-                row.append("")
-            vehicle_table_data.append(row)
-        
-        vehicle_table = Table(vehicle_table_data, colWidths=[3*inch, 3*inch])
-        vehicle_table.setStyle(TableStyle([
-            ('FONTNAME', (0, 0), (-1, -1), 'Helvetica'),
-            ('FONTSIZE', (0, 0), (-1, -1), 10),
-            ('VALIGN', (0, 0), (-1, -1), 'TOP'),
-            ('BOTTOMPADDING', (0, 0), (-1, -1), 4),
-        ]))
-        
-        elements.append(vehicle_table)
-    
+
+    cells = [
+        Paragraph(f"<b>{escape(label)}:</b> {escape(value)}", styles['body'])
+        for label, value in details.items()
+    ]
+    rows = []
+    for i in range(0, len(cells), 2):
+        rows.append([cells[i], cells[i + 1] if i + 1 < len(cells) else ""])
+
+    vehicle_table = Table(rows, colWidths=[3.5*inch, 3.5*inch])
+    vehicle_table.setStyle(TableStyle([
+        ('VALIGN', (0, 0), (-1, -1), 'TOP'),
+        ('LEFTPADDING', (0, 0), (-1, -1), 0),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 3),
+        ('TOPPADDING', (0, 0), (-1, -1), 1),
+    ]))
+    elements.append(vehicle_table)
     elements.append(Spacer(1, 5))
     return elements
 
@@ -517,15 +662,9 @@ def create_footer(customization: Optional[Dict[str, Any]], styles: Dict[str, Par
     footer_content.append(Paragraph(f"{enquiry_msg} {contact_msg}", styles['footer']))
     footer_content.append(Spacer(1, 4))
     
-    payment_instructions = customization.get('payment_instructions', 'Make all payments to your company name') if customization else 'Make all payments to your company name'
-    footer_content.append(Paragraph(f"<b>Payment Instructions:</b> {payment_instructions}", styles['footer']))
-    
-    if customization:
-        bank_sort_code = customization.get('bank_sort_code')
-        bank_account = customization.get('bank_account_number')
-        if bank_sort_code and bank_account:
-            footer_content.append(Paragraph(f"<b>Bank Details:</b> Sort Code: {bank_sort_code}, Account: {bank_account}", styles['footer']))
-    
+    for line in get_payment_footer_lines(customization):
+        footer_content.append(Paragraph(escape(line), styles['footer']))
+
     if customization and customization.get('footer_text'):
         footer_content.append(Spacer(1, 4))
         footer_content.append(Paragraph(customization['footer_text'], styles['footer']))
@@ -587,8 +726,12 @@ def generate_modern_invoice_pdf(invoice, db: Session) -> bytes:
                 'company_phone': customization_obj.company_phone,
                 'company_email': customization_obj.company_email,
                 'company_website': customization_obj.company_website,
+                'bank_account_name': getattr(customization_obj, 'bank_account_name', None),
+                'bank_name': getattr(customization_obj, 'bank_name', None),
                 'bank_sort_code': customization_obj.bank_sort_code,
                 'bank_account_number': customization_obj.bank_account_number,
+                'bank_iban': getattr(customization_obj, 'bank_iban', None),
+                'bank_swift_bic': getattr(customization_obj, 'bank_swift_bic', None),
                 'payment_instructions': customization_obj.payment_instructions,
                 'primary_color': customization_obj.primary_color,
                 'secondary_color': customization_obj.secondary_color,
@@ -638,7 +781,7 @@ def generate_modern_invoice_pdf(invoice, db: Session) -> bytes:
         if plan_type == 'healthcare':
             story.extend([])
         else:
-            story.extend(create_vehicle_section(invoice, customization, styles))
+            story.extend(create_vehicle_section(invoice, customization, styles, db))
         
         story.extend(create_items_table(invoice, styles, colors, currency))
         

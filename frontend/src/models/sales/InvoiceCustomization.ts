@@ -8,8 +8,12 @@ export interface InvoiceCustomization {
   company_phone?: string;
   company_email?: string;
   company_website?: string;
+  bank_account_name?: string;
+  bank_name?: string;
   bank_sort_code?: string;
   bank_account_number?: string;
+  bank_iban?: string;
+  bank_swift_bic?: string;
   payment_instructions?: string;
   primary_color: string;
   secondary_color: string;
@@ -40,8 +44,12 @@ export interface InvoiceCustomizationCreate {
   company_phone?: string;
   company_email?: string;
   company_website?: string;
+  bank_account_name?: string;
+  bank_name?: string;
   bank_sort_code?: string;
   bank_account_number?: string;
+  bank_iban?: string;
+  bank_swift_bic?: string;
   payment_instructions?: string;
   primary_color?: string;
   secondary_color?: string;
@@ -69,8 +77,12 @@ export interface InvoiceCustomizationUpdate {
   company_phone?: string;
   company_email?: string;
   company_website?: string;
+  bank_account_name?: string;
+  bank_name?: string;
   bank_sort_code?: string;
   bank_account_number?: string;
+  bank_iban?: string;
+  bank_swift_bic?: string;
   payment_instructions?: string;
   primary_color?: string;
   secondary_color?: string;
