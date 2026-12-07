@@ -44,6 +44,29 @@ def parent_tenant_id(tenant: Optional[Tenant]) -> Optional[str]:
     return str(value) if value else None
 
 
+def display_name(db: Session, tenant: Tenant) -> str:
+    """The business name the company uses on its invoices, else the workspace name.
+
+    Workspace names are often whatever was typed at sign-up (e.g. "workshop
+    module"); the invoice settings hold the real registered company name.
+    """
+    from ..config.invoice_customization_models import InvoiceCustomization
+
+    try:
+        row = (
+            db.query(InvoiceCustomization.company_name)
+            .filter(
+                InvoiceCustomization.tenant_id == tenant.id,
+                InvoiceCustomization.is_active == True,  # noqa: E712
+            )
+            .first()
+        )
+        name = (row[0] or "").strip() if row else ""
+    except Exception:
+        name = ""
+    return name or tenant.name
+
+
 def _get_tenant(db: Session, tenant_id) -> Optional[Tenant]:
     try:
         tid = tenant_id if isinstance(tenant_id, uuid.UUID) else uuid.UUID(str(tenant_id))

@@ -5,6 +5,10 @@ import { useAuth, type Tenant } from '../../contexts/AuthContext';
 import { appError } from '../../utils/appDialog';
 import { extractErrorMessage } from '../../utils/errorUtils';
 
+function companyName(t: Tenant): string {
+  return (t.display_name || t.name || '?').trim() || '?';
+}
+
 function CompanyMark({ tenant }: { tenant: Tenant }) {
   if (tenant.logo_url) {
     return (
@@ -27,7 +31,7 @@ function CompanyMark({ tenant }: { tenant: Tenant }) {
       }}
     >
       <Text style={{ fontWeight: '700', color: '#1e40af', fontSize: 13 }}>
-        {(tenant.name || '?').trim().charAt(0).toUpperCase()}
+        {companyName(tenant).trim().charAt(0).toUpperCase()}
       </Text>
     </View>
   );
@@ -89,14 +93,14 @@ export function CompanySwitcher({ onSwitched }: { onSwitched?: () => void }) {
       <Pressable
         onPress={() => setOpen((v) => !v)}
         accessibilityRole="button"
-        accessibilityLabel={`Current company: ${currentTenant.name}. Switch company`}
+        accessibilityLabel={`Current company: ${companyName(currentTenant)}. Switch company`}
         className="flex-row items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 active:bg-slate-100"
       >
         <CompanyMark tenant={currentTenant} />
         <View style={{ flex: 1 }}>
           <Text className="text-xs text-slate-500">Company</Text>
           <Text className="font-semibold text-slate-800" numberOfLines={1}>
-            {currentTenant.name}
+            {companyName(currentTenant)}
           </Text>
         </View>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color="#64748b" />
@@ -117,7 +121,7 @@ export function CompanySwitcher({ onSwitched }: { onSwitched?: () => void }) {
                 <CompanyMark tenant={t} />
                 <View style={{ flex: 1 }}>
                   <Text className="font-medium text-slate-800" numberOfLines={1}>
-                    {t.name}
+                    {companyName(t)}
                   </Text>
                   {t.parent_name ? (
                     <Text className="text-xs text-slate-500" numberOfLines={1}>

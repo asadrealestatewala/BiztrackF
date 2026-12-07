@@ -339,7 +339,7 @@ async def get_my_tenants(
     Only active workspaces where the user's membership is active are listed. Each
     entry says whether it is linked to (billed through) a main company.
     """
-    from ...services.linked_companies import parent_tenant_id
+    from ...services.linked_companies import parent_tenant_id, display_name
 
     tenant_users = get_user_tenants(str(current_user.id), db)
 
@@ -349,11 +349,14 @@ async def get_my_tenants(
         tenant = get_tenant_by_id(str(tenant_user.tenant_id), db)
         if not tenant or not tenant.isActive:
             continue
-        names[str(tenant.id)] = tenant.name
+        shown = display_name(db, tenant)
+        names[str(tenant.id)] = shown
         pid = parent_tenant_id(tenant)
         tenants.append({
             "id": str(tenant.id),
             "name": tenant.name,
+            # What to show people: the company name from invoice settings, else the workspace name.
+            "display_name": shown,
             "domain": tenant.domain,
             "role": tenant_user.role,
             "logo_url": tenant.logo_url,
@@ -367,13 +370,13 @@ async def get_my_tenants(
         if pid:
             if pid not in names:
                 parent = get_tenant_by_id(pid, db)
-                names[pid] = parent.name if parent else None
+                names[pid] = display_name(db, parent) if parent else None
             t["parent_name"] = names.get(pid)
 
     # Main companies first, each followed by its linked companies, then by name.
     def sort_key(t):
         group = t.get("parent_tenant_id") or t["id"]
-        return ((names.get(group) or t["name"]).lower(), group, 1 if t.get("parent_tenant_id") else 0, t["name"].lower())
+        return ((names.get(group) or t["display_name"]).lower(), group, 1 if t.get("parent_tenant_id") else 0, t["display_name"].lower())
 
     tenants.sort(key=sort_key)
     return {"tenants": tenants}
@@ -417,8 +420,9 @@ async def add_linked_company(
             "role": "owner",
             "logo_url": None,
             "isActive": True,
+            "display_name": tenant.name,
             "parent_tenant_id": str(main.id),
-            "parent_name": main.name,
+            "parent_name": lc.display_name(db, main),
         },
     }
 
