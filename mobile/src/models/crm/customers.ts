@@ -38,6 +38,8 @@ export interface Customer {
   customerStatus: 'active' | 'inactive' | 'blocked';
   creditLimit: number;
   currentBalance: number;
+  /** Money still owed on this customer's invoices (worked out by the server). */
+  outstandingBalance?: number;
   paymentTerms: 'Credit' | 'Card' | 'Cash' | 'Due Payments';
   assignedToId?: string;
   notes?: string;
@@ -130,4 +132,48 @@ export interface CustomerImportResult {
   imported_count?: number;
   failed_count?: number;
   errors?: string[];
+}
+
+export interface CustomerAccountOpenInvoice {
+  id: string;
+  invoiceNumber?: string;
+  issueDate?: string;
+  dueDate?: string;
+  status?: string;
+  total: number;
+  paid: number;
+  outstanding: number;
+  vehicleReg?: string | null;
+}
+
+export interface CustomerAccountStatementEntry {
+  date?: string;
+  type: 'invoice' | 'payment';
+  reference?: string;
+  description: string;
+  invoiceId?: string;
+  debit: number;
+  credit: number;
+  balance: number;
+}
+
+export interface CustomerAccount {
+  customerId: string;
+  customerName: string;
+  creditLimit: number;
+  totalInvoiced: number;
+  totalPaid: number;
+  outstanding: number;
+  overdue: number;
+  availableCredit?: number | null;
+  openInvoices: CustomerAccountOpenInvoice[];
+  statement: CustomerAccountStatementEntry[];
+}
+
+export interface CustomerPaymentCreate {
+  amount: number;
+  paymentMethod: string;
+  paymentDate?: string;
+  reference?: string;
+  notes?: string;
 }

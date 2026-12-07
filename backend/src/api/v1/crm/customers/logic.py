@@ -416,10 +416,17 @@ def get_customers_endpoint(
         customer_type,
         scope_user_id=scope,
     )
-    return CustomersListResponse(
-        customers=[CustomerResponse.from_orm(c) for c in customers],
-        total=total
-    )
+    out = [CustomerResponse.from_orm(c) for c in customers]
+    try:
+        from .....services.customer_account import batch_outstanding
+
+        balances = batch_outstanding(db, tenant_id_str(ctx), customers)
+        for item in out:
+            item.outstandingBalance = balances.get(str(item.id), 0.0)
+    except Exception:
+        # A balance problem must never stop the customer list loading.
+        pass
+    return CustomersListResponse(customers=out, total=total)
 
 def get_customer_stats_endpoint(db: Session, current_user, tenant_context: Optional[dict] = None):
     ctx = require_tenant(tenant_context)
@@ -506,3 +513,63 @@ def delete_customer_photo(customer_id: str, db: Session, current_user, tenant_co
     customer = update_customer(db, customer_id, {"image_url": None}, tid)
     return CustomerResponse.from_orm(customer)
 
+
+
+def get_customer_account_endpoint(customer_id: str, db: Session, current_user, tenant_context: Optional[dict] = None):
+    from .....services.customer_account import build_account
+
+    customer = _visible_customer(db, customer_id, tenant_context, current_user)
+    return build_account(db, tenant_id_str(require_tenant(tenant_context)), customer)
+
+
+def record_customer_payment_endpoint(
+    customer_id: str, body, db: Session, current_user, tenant_context: Optional[dict] = None
+):
+    """Record one payment from a customer and spread it over their open invoices, oldest first."""
+    from .....services.customer_account import allocate_payment, build_account
+    from ...invoices.payments.logic import create_payment_endpoint
+    from ...invoices.payments.schemas import PaymentCreate, PaymentMethod
+
+    ctx = require_tenant(tenant_context)
+    tid = tenant_id_str(ctx)
+    customer = _visible_customer(db, customer_id, ctx, current_user)
+
+    amount = round(float(body.amount or 0), 2)
+    if amount <= 0:
+        raise HTTPException(status_code=400, detail="Payment amount must be more than zero")
+    try:
+        method = PaymentMethod(body.paymentMethod or "cash")
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Unknown payment method")
+
+    plan = allocate_payment(db, tid, customer, amount)
+    allocated = round(sum(p["amount"] for p in plan), 2)
+    if not plan:
+        raise HTTPException(status_code=400, detail="This customer has no outstanding invoices")
+    if amount - allocated > 0.009:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Payment is more than the outstanding balance of {allocated:.2f}",
+        )
+
+    payment_date = body.paymentDate or datetime.utcnow().isoformat()
+    for part in plan:
+        note = (body.notes or "").strip()
+        if len(plan) > 1:
+            note = (note + " " if note else "") + f"(part of a {amount:.2f} account payment)"
+        create_payment_endpoint(
+            part["invoiceId"],
+            PaymentCreate(
+                invoiceId=part["invoiceId"],
+                amount=part["amount"],
+                paymentMethod=method,
+                paymentDate=payment_date,
+                reference=body.reference,
+                notes=note or None,
+            ),
+            db,
+            current_user,
+            ctx,
+        )
+
+    return {"allocations": plan, "account": build_account(db, tid, customer)}

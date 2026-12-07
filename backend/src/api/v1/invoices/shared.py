@@ -8,6 +8,7 @@ from sqlalchemy import and_, desc, func
 from sqlalchemy.orm import Session
 
 from ....models.invoices import Invoice
+from ....services.customer_account import invoice_outstanding
 from ..crm.customers.logic import get_customer_by_id
 from ..crm.db_common import resolve_phone_from_customer
 from .items.schemas import Invoice as PydanticInvoice, InvoiceItem
@@ -187,7 +188,21 @@ def transform_invoice_to_pydantic(db_invoice: Invoice):
         if isinstance(db_invoice.payments, str):
             payments = json.loads(db_invoice.payments)
         else:
-            payments = db_invoice.payments
+            # ORM Payment rows must be plain dicts, or the whole invoice list fails to load.
+            payments = [
+                {
+                    "id": str(p.id),
+                    "invoiceId": str(p.invoiceId),
+                    "amount": float(p.amount or 0),
+                    "paymentMethod": p.paymentMethod,
+                    "paymentDate": p.paymentDate.isoformat() if p.paymentDate else None,
+                    "reference": p.reference,
+                    "notes": p.notes,
+                    "status": p.status,
+                    "createdAt": p.createdAt.isoformat() if p.createdAt else None,
+                }
+                for p in db_invoice.payments
+            ]
 
     return PydanticInvoice(
         id=str(db_invoice.id),
@@ -223,7 +238,9 @@ def transform_invoice_to_pydantic(db_invoice: Invoice):
         updatedAt=db_invoice.updatedAt,
         payments=payments,
         totalPaid=db_invoice.totalPaid if hasattr(db_invoice, "totalPaid") else 0.0,
-        balance=db_invoice.balance if hasattr(db_invoice, "balance") else 0.0,
+        # Worked out from total and payments, so drafts and unpaid invoices show what is owed
+        # even where the stored balance was never filled in.
+        balance=invoice_outstanding(db_invoice),
         daysOverdue=db_invoice.daysOverdue if hasattr(db_invoice, "daysOverdue") else 0,
         vehicleReg=db_invoice.vehicleReg,
         jobCardId=str(db_invoice.jobCardId) if getattr(db_invoice, "jobCardId", None) else None,

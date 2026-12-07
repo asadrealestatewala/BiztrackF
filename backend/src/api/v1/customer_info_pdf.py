@@ -151,7 +151,7 @@ def generate_customer_info_pdf(plan_id: str, db: Session, tenant_id: str) -> byt
 
     total_price = float(invoice.total or 0)
     total_paid = float(invoice.totalPaid or 0)
-    balance = float(invoice.balance or 0)
+    balance = max(total_price - total_paid, 0.0)
     per_inst = plan.total_amount / plan.number_of_installments if plan.number_of_installments else 0
     received_count = sum(1 for i in installments if (i.paid_amount or 0) >= i.amount)
     story.append(Paragraph("Product / Sales", header_style))

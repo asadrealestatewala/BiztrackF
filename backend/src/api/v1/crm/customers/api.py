@@ -7,6 +7,7 @@ from .....api.dependencies import get_current_user, get_tenant_context, require_
 from .....models.common import ModulePermission
 from ..customers.schemas import (
     CustomerCreate, CustomerUpdate, CustomerResponse, CustomerStatsResponse, CustomersListResponse,
+    CustomerAccountResponse, CustomerPaymentCreate, CustomerPaymentResult,
 )
 from ..shared import CustomerPhotoUpload
 from . import logic
@@ -71,6 +72,31 @@ async def get_customer_endpoint(
     _: dict = Depends(require_permission(ModulePermission.CRM_VIEW.value)),
 ):
     return logic.get_customer_endpoint(customer_id, db, current_user, tenant_context)
+
+
+@router.get("/customers/{customer_id}/account", response_model=CustomerAccountResponse)
+async def get_customer_account_endpoint(
+    customer_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+    tenant_context: Optional[dict] = Depends(get_tenant_context),
+    _: dict = Depends(require_permission(ModulePermission.CRM_VIEW.value)),
+):
+    """Outstanding balance, open invoices and account statement for a customer."""
+    return logic.get_customer_account_endpoint(customer_id, db, current_user, tenant_context)
+
+
+@router.post("/customers/{customer_id}/payments", response_model=CustomerPaymentResult)
+async def record_customer_payment_endpoint(
+    customer_id: str,
+    body: CustomerPaymentCreate,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+    tenant_context: Optional[dict] = Depends(get_tenant_context),
+    _: dict = Depends(require_permission("sales:invoices:update")),
+):
+    """Record a payment on the customer's account; it is split over open invoices, oldest first."""
+    return logic.record_customer_payment_endpoint(customer_id, body, db, current_user, tenant_context)
 
 
 @router.put("/customers/{customer_id}", response_model=CustomerResponse)

@@ -47,6 +47,7 @@ import {
 } from "@/src/components/ui/dropdown-menu";
 import {
   AlertCircle,
+  Banknote,
   Building2,
   Camera,
   CheckCircle,
@@ -97,6 +98,8 @@ import {
 import { extractErrorMessage } from "@/src/utils/errorUtils";
 import { Textarea } from "@/src/components/ui/textarea";
 import { useCrudPermissions } from "@/src/hooks/usePermissions";
+import { useCurrency } from "@/src/contexts/CurrencyContext";
+import { CustomerAccountDialog } from "@/src/components/crm/CustomerAccountDialog";
 
 export default function CustomersPage() {
   return (
@@ -112,6 +115,10 @@ export default function CustomersPage() {
 function CustomersContent() {
   const { canCreate, canUpdate, canDelete } = useCrudPermissions(
     "crm:customers",
+  );
+  const { formatCurrency } = useCurrency();
+  const [accountCustomer, setAccountCustomer] = useState<Customer | null>(
+    null,
   );
   const [customers, setCustomers] = useState<Customer[]>([]);
   const [stats, setStats] = useState<CustomerStats | null>(null);
@@ -717,7 +724,7 @@ function CustomersContent() {
                       <TableHead>Contact</TableHead>
                       <TableHead>Type</TableHead>
                       <TableHead>Status</TableHead>
-                      <TableHead>Credit Limit</TableHead>
+                      <TableHead className="text-right">Balance owed</TableHead>
                       <TableHead>Actions</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -809,15 +816,23 @@ function CustomersContent() {
                           {getStatusBadge(customer.customerStatus)}
                         </TableCell>
                         <TableCell>
-                          <div className="text-right">
-                            <div className="font-medium">
-                              Rs. {(customer.creditLimit ?? 0).toLocaleString()}
+                          <button
+                            type="button"
+                            className="w-full text-right hover:underline"
+                            onClick={() => setAccountCustomer(customer)}
+                            title="Open account statement"
+                          >
+                            <div
+                              className={`font-medium ${(customer.outstandingBalance ?? 0) > 0 ? "text-red-600" : "text-green-600"}`}
+                            >
+                              {formatCurrency(customer.outstandingBalance ?? 0)}
                             </div>
-                            <div className="text-sm text-muted-foreground">
-                              Balance: Rs.{" "}
-                              {(customer.currentBalance ?? 0).toLocaleString()}
-                            </div>
-                          </div>
+                            {(customer.creditLimit ?? 0) > 0 && (
+                              <div className="text-sm text-muted-foreground">
+                                Limit {formatCurrency(customer.creditLimit)}
+                              </div>
+                            )}
+                          </button>
                         </TableCell>
                         <TableCell>
                           <DropdownMenu>
@@ -828,6 +843,12 @@ function CustomersContent() {
                             </DropdownMenuTrigger>
                             <DropdownMenuContent align="end">
                               <DropdownMenuLabel>Actions</DropdownMenuLabel>
+                              <DropdownMenuItem
+                                onClick={() => setAccountCustomer(customer)}
+                              >
+                                <Banknote className="mr-2 h-4 w-4" />
+                                Account &amp; payments
+                              </DropdownMenuItem>
                               {canUpdate() && (
                                 <DropdownMenuItem
                                   onClick={() => openEditDialog(customer)}
@@ -887,6 +908,18 @@ function CustomersContent() {
             )}
           </CardContent>
         </Card>
+
+        <CustomerAccountDialog
+          customerId={accountCustomer?.id ?? null}
+          customerName={
+            accountCustomer ? getCustomerDisplayName(accountCustomer) : undefined
+          }
+          open={!!accountCustomer}
+          onOpenChange={(o) => {
+            if (!o) setAccountCustomer(null);
+          }}
+          onChanged={() => loadCustomers()}
+        />
 
         {/* Edit Customer Dialog */}
         <Dialog open={isEditDialogOpen} onOpenChange={setIsEditDialogOpen}>

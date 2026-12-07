@@ -63,6 +63,14 @@ class Payment(PaymentBase):
     class Config:
         from_attributes = True
 
+    @field_validator("id", "tenant_id", "invoiceId", "createdBy", mode="before")
+    @classmethod
+    def uuid_to_str(cls, v):
+        # Database rows hold UUID objects; the API sends them as strings.
+        if v is not None and not isinstance(v, str):
+            return str(v)
+        return v
+
     @field_validator("paymentDate", mode="before")
     @classmethod
     def payment_date_to_str(cls, v):
