@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from ..models.crm import Contact, Opportunity
 from ..models.invoices import Invoice, Payment
+from .customer_account import invoice_outstanding
 
 
 def resolve_date_range(
@@ -92,7 +93,7 @@ def compute_contact_financials(
     ).all()
 
     paid_total = sum(float(i.totalPaid or 0) for i in invoices)
-    remaining = sum(float(i.balance or 0) for i in invoices)
+    remaining = sum(invoice_outstanding(i) for i in invoices)
     if not invoices and closed:
         remaining = max(deal_closed_value - paid_total, 0.0)
 
@@ -166,7 +167,7 @@ def batch_contact_financials(
             client_value = 0.0
         invoices = inv_by_contact.get(cid, [])
         paid_total = sum(float(i.totalPaid or 0) for i in invoices)
-        remaining = sum(float(i.balance or 0) for i in invoices)
+        remaining = sum(invoice_outstanding(i) for i in invoices)
         if not invoices and closed:
             remaining = max(deal_closed_value - paid_total, 0.0)
         result[cid] = {

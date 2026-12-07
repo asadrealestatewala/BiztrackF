@@ -60,6 +60,8 @@ import {
   WorkshopStatCard,
   WS,
 } from '../../../workshop/components/WorkshopChrome';
+import { CustomerAccountSheet } from '../components/CustomerAccountSheet';
+import { formatMoney } from '../../../banking/bankingFormat';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -128,6 +130,7 @@ export function MobileCustomersScreen() {
   const [createOpen, setCreateOpen] = useState(false);
   const [editOpen, setEditOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const [accountCustomer, setAccountCustomer] = useState<Customer | null>(null);
   const [importBusy, setImportBusy] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -1076,9 +1079,14 @@ export function MobileCustomersScreen() {
                   badges={[
                     { label: c.customerType },
                     { label: c.customerStatus, tone: 'status' as const },
+                    ...((c.outstandingBalance ?? 0) > 0
+                      ? [{ label: `Owes ${formatMoney(c.outstandingBalance ?? 0)}` }]
+                      : []),
                   ]}
+                  accentColor={(c.outstandingBalance ?? 0) > 0 ? WS.danger : undefined}
                   onPress={() => void openEdit(c)}
                   actions={[
+                    { icon: 'wallet-outline', label: 'Account', onPress: () => setAccountCustomer(c) },
                     { icon: 'create-outline', onPress: () => void openEdit(c) },
                     { icon: 'trash-outline', onPress: () => confirmDelete(c), danger: true },
                   ]}
@@ -1088,6 +1096,13 @@ export function MobileCustomersScreen() {
           />
         )}
       </WorkshopChrome>
+
+      <CustomerAccountSheet
+        customerId={accountCustomer?.id ?? null}
+        customerName={accountCustomer ? `${accountCustomer.firstName} ${accountCustomer.lastName}` : undefined}
+        onClose={() => setAccountCustomer(null)}
+        onChanged={() => void onRefresh()}
+      />
 
       <OptionSheet
         visible={paymentSheetOpen}

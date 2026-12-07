@@ -10,6 +10,8 @@ import type {
   GuarantorCreate,
   GuarantorUpdate,
   CustomerImportResult,
+  CustomerAccount,
+  CustomerPaymentCreate,
 } from '../../models/crm/customers';
 
 const customersBase = '/crm/customers';
@@ -195,4 +197,18 @@ export function getActivityTypeBubbleClass(type: string): string {
     contract: 'bg-pink-100',
   };
   return map[type] || 'bg-slate-100';
+}
+
+export async function getCustomerAccount(id: string): Promise<CustomerAccount> {
+  return apiService.get<CustomerAccount>(`${customersBase}/${id}/account`);
+}
+
+export async function recordCustomerPayment(
+  id: string,
+  payment: CustomerPaymentCreate,
+): Promise<{
+  allocations: { invoiceId: string; invoiceNumber: string; amount: number }[];
+  account: CustomerAccount;
+}> {
+  return apiService.post(`${customersBase}/${id}/payments`, payment);
 }
