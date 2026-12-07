@@ -17,7 +17,7 @@ import { PushNotificationBridge } from './src/components/push/PushNotificationBr
 import './src/services/push/expoPush';
 
 function RootBody() {
-  const { isAuthenticated, loading } = useAuth();
+  const { isAuthenticated, loading, currentTenant } = useAuth();
 
   if (loading) {
     return (
@@ -34,7 +34,9 @@ function RootBody() {
   }
 
   return (
-    <AppDialogProvider>
+    // Keyed on the company: switching company remounts every screen, so no
+    // records from the previous company stay on screen or in component state.
+    <AppDialogProvider key={currentTenant?.id || 'none'}>
       <AppDialogRegistrar />
       <RBACProvider>
         <EmployeeAccessProvider>

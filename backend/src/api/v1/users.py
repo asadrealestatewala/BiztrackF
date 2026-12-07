@@ -14,6 +14,14 @@ from ...services.rbac_service import RBACService
 
 router = APIRouter(prefix="/users", tags=["users"])
 
+def _is_member(user, tenant_id: str, db: Session) -> bool:
+    """A user can belong to several workspaces (linked companies), so check membership."""
+    if str(user.tenant_id) == str(tenant_id):
+        return True
+    from ...config.database import get_tenant_user
+    return get_tenant_user(str(tenant_id), str(user.id), db) is not None
+
+
 @router.get("", response_model=UsersResponse, dependencies=[Depends(require_tenant_admin_or_super_admin)])
 async def get_users(
     db: Session = Depends(get_db),
@@ -49,7 +57,7 @@ async def get_user(
         raise HTTPException(status_code=404, detail="User not found")
     
     # Check tenant access if tenant context is provided
-    if tenant_context and str(user.tenant_id) != tenant_context["tenant_id"]:
+    if tenant_context and not _is_member(user, tenant_context["tenant_id"], db):
         raise HTTPException(status_code=403, detail="Access denied to this user")
     
     return User(
@@ -215,7 +223,7 @@ async def delete_user(
         raise HTTPException(status_code=404, detail="User not found")
     
     # Check tenant access if tenant context is provided
-    if tenant_context and str(user.tenant_id) != tenant_context["tenant_id"]:
+    if tenant_context and not _is_member(user, tenant_context["tenant_id"], db):
         raise HTTPException(status_code=403, detail="Access denied to this user")
     
     # Don't allow deleting self

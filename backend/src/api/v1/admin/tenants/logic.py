@@ -743,3 +743,163 @@ async def add_tenant_user(
         "email": email,
         "password": password if generated else None,
     }
+
+
+# ---------------------------------------------------------------------------
+# Linked companies (one owner, several separately registered businesses)
+# ---------------------------------------------------------------------------
+
+def _tenant_or_404(tenant_id: str, db: Session) -> TenantModel:
+    tenant_uuid = _parse_tenant(tenant_id, db)
+    return db.query(TenantModel).filter(TenantModel.id == tenant_uuid).first()
+
+
+def _company_summary(t: TenantModel) -> dict:
+    return {
+        "id": str(t.id),
+        "name": t.name,
+        "domain": t.domain,
+        "isActive": bool(t.isActive),
+        "logo_url": t.logo_url,
+    }
+
+
+def _audit(db: Session, request, current_user, tenant_id, action: str, details: dict):
+    db.add(
+        AuditLog(
+            eventId=str(uuid.uuid4()),
+            eventType=f"admin_{action}",
+            severity="medium",
+            userId=current_user.id,
+            tenant_id=tenant_id,
+            resourceType="tenant",
+            resourceId=str(tenant_id),
+            action=action,
+            details=details,
+            ipAddress=request.client.host if request and request.client else None,
+            userAgent=request.headers.get("user-agent") if request else None,
+            success=True,
+        )
+    )
+    db.commit()
+
+
+async def get_linked_companies(tenant_id: str, db: Session, current_user):
+    from .....services import linked_companies as lc
+
+    require_super_admin(current_user, 'tenants.view')
+    tenant = _tenant_or_404(tenant_id, db)
+    main = lc.main_company(db, tenant)
+    owners = (
+        db.query(User)
+        .join(TenantUser, TenantUser.userId == User.id)
+        .filter(TenantUser.tenant_id == main.id, TenantUser.isActive == True, TenantUser.role == "owner")
+        .all()
+    )
+    return {
+        "is_linked": str(main.id) != str(tenant.id),
+        "main": _company_summary(main),
+        "linked": [_company_summary(t) for t in lc.linked_companies(db, main)],
+        "owners": [
+            {"id": str(u.id), "email": u.email, "name": " ".join(filter(None, [u.firstName, u.lastName])) or u.userName}
+            for u in owners
+        ],
+        "max_linked": lc.max_linked_companies(),
+    }
+
+
+async def create_linked_company(tenant_id: str, data, request, db: Session, current_user):
+    from .....services import linked_companies as lc
+
+    require_super_admin(current_user, 'tenants.manage')
+    tenant = _tenant_or_404(tenant_id, db)
+    main = lc.main_company(db, tenant)
+
+    if data.owner_user_id:
+        try:
+            owner_uuid = uuid.UUID(data.owner_user_id)
+        except ValueError:
+            raise HTTPException(status_code=400, detail="Invalid owner")
+        if not lc.is_owner(db, main.id, owner_uuid):
+            raise HTTPException(status_code=400, detail="That login isn't an owner of the main company")
+        owner = db.query(User).filter(User.id == owner_uuid).first()
+    else:
+        owner = lc.first_owner(db, main.id)
+    if not owner:
+        raise HTTPException(status_code=400, detail="The main company has no owner login to give the new company to")
+
+    new_tenant = lc.create_linked_company(db, main, data.name, owner=owner, created_by=current_user.id)
+    _audit(db, request, current_user, new_tenant.id, "linked_company_created",
+           {"main_tenant_id": str(main.id), "owner_user_id": str(owner.id), "name": new_tenant.name})
+    return {"success": True, "tenant": _company_summary(new_tenant), "main": _company_summary(main)}
+
+
+async def link_to_main_company(tenant_id: str, data, request, db: Session, current_user):
+    from .....services import linked_companies as lc
+
+    require_super_admin(current_user, 'billing.manage')
+    tenant = _tenant_or_404(tenant_id, db)
+    main = _tenant_or_404(data.main_tenant_id, db)
+    if lc.parent_tenant_id(tenant):
+        raise HTTPException(status_code=400, detail="This company is already linked. Unlink it first.")
+    lc.link_existing_company(db, tenant, main)
+    _audit(db, request, current_user, tenant.id, "company_linked", {"main_tenant_id": str(main.id)})
+    return {"success": True, "tenant": _company_summary(tenant), "main": _company_summary(main)}
+
+
+async def unlink_from_main_company(tenant_id: str, request, db: Session, current_user):
+    from .....services import linked_companies as lc
+
+    require_super_admin(current_user, 'billing.manage')
+    tenant = _tenant_or_404(tenant_id, db)
+    previous = lc.parent_tenant_id(tenant)
+    lc.unlink_company(db, tenant)
+    _audit(db, request, current_user, tenant.id, "company_unlinked", {"previous_main_tenant_id": previous})
+    return {"success": True, "tenant": _company_summary(tenant)}
+
+
+async def link_existing_user(tenant_id: str, data, request, db: Session, current_user):
+    """Give an existing BizTrack login access to this workspace, so one login can switch between companies."""
+    require_super_admin(current_user, 'tenants.users')
+    tenant_uuid = _parse_tenant(tenant_id, db)
+
+    email = (data.email or "").strip().lower()
+    user = db.query(User).filter(User.email.ilike(email)).first() if email else None
+    if not user:
+        raise HTTPException(status_code=404, detail="No BizTrack login uses that email")
+    if user.userRole == "super_admin":
+        raise HTTPException(status_code=400, detail="Console staff logins can't be added to a workspace")
+    if not user.isActive:
+        raise HTTPException(status_code=400, detail="That login is deactivated")
+
+    try:
+        role_uuid = uuid.UUID(data.role_id)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid role")
+    role = db.query(Role).filter(Role.id == role_uuid, Role.tenant_id == tenant_uuid, Role.isActive == True).first()
+    if not role:
+        raise HTTPException(status_code=404, detail="Role not found in this workspace")
+
+    existing = db.query(TenantUser).filter(TenantUser.tenant_id == tenant_uuid, TenantUser.userId == user.id).first()
+    if existing and existing.isActive:
+        raise HTTPException(status_code=400, detail="That login already has access to this workspace")
+    if existing:
+        existing.isActive = True
+        existing.role_id = role.id
+        existing.role = role.name
+    else:
+        db.add(
+            TenantUser(
+                tenant_id=tenant_uuid,
+                userId=user.id,
+                role_id=role.id,
+                role=role.name,
+                custom_permissions=[],
+                isActive=True,
+                invitedBy=current_user.id,
+                joinedAt=datetime.utcnow(),
+            )
+        )
+    db.commit()
+    _audit(db, request, current_user, tenant_uuid, "user_linked", {"target_email": email, "role": role.name})
+    return {"success": True, "userId": str(user.id), "email": user.email, "role": role.name}

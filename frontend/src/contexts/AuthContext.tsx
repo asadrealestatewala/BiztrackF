@@ -13,12 +13,16 @@ import {
 import { isTauriApp } from "@/src/lib/isTauriApp";
 import { toast } from "sonner";
 
-interface Tenant {
+export interface Tenant {
   id: string;
   name: string;
   domain: string;
   role: string;
   joined_at: string;
+  logo_url?: string | null;
+  /** Set when this company runs on another (main) company's plan. */
+  parent_tenant_id?: string | null;
+  parent_name?: string | null;
 }
 
 interface AuthContextType {
@@ -31,6 +35,8 @@ interface AuthContextType {
   login: (credentials: LoginCredentials) => Promise<boolean>;
   logout: () => Promise<void>;
   switchTenant: (tenantId: string) => Promise<boolean>;
+  refreshTenants: () => Promise<Tenant[]>;
+  addCompany: (name: string) => Promise<Tenant>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -111,6 +117,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 apiService.setTenantId(storedTenants[0].id);
               }
             }
+            // Pick up companies added since sign-in (e.g. linked from the console).
+            void syncTenantList();
             const tidAfter = apiService.getTenantId();
             if (tidAfter) {
               startTauriTenantDataSync(apiService.getClient(), tidAfter);
@@ -200,15 +208,63 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const syncTenantList = async (): Promise<Tenant[]> => {
+    try {
+      const fresh = (await apiService.refreshTenants()) as Tenant[];
+      setTenants(fresh);
+      const tid = apiService.getTenantId();
+      const current = fresh.find((t) => t.id === tid) || null;
+      if (current) {
+        setCurrentTenant(current);
+      } else if (fresh.length > 0 && tid) {
+        // The selected company is gone (access removed): reopen a valid one.
+        apiService.setTenantId(fresh[0].id);
+        window.location.assign("/dashboard");
+      }
+      return fresh;
+    } catch {
+      return apiService.getUserTenants();
+    }
+  };
+
+  /**
+   * Switch company. Every page, cache and in-memory list belongs to one
+   * company, so we reload the app on the new company's dashboard rather than
+   * risk showing the previous company's records.
+   */
   const switchTenant = async (tenantId: string): Promise<boolean> => {
     try {
+      if (tenantId === apiService.getTenantId()) return true;
       const tenant = await apiService.switchTenant(tenantId);
       setCurrentTenant(tenant);
-      startTauriTenantDataSync(apiService.getClient(), tenantId);
+      try {
+        // The stored logo belongs to the previous company.
+        const sm = new SessionManager();
+        const session = sm.getSession();
+        if (session?.user) {
+          sm.setSession(
+            session.token,
+            { ...session.user, tenantLogoUrl: tenant?.logo_url || undefined },
+            session.expiresAt
+              ? Math.floor((session.expiresAt - Date.now()) / 1000)
+              : undefined,
+            session.refreshToken,
+          );
+        }
+      } catch {}
+      if (typeof window !== "undefined") {
+        window.location.assign("/dashboard");
+      }
       return true;
     } catch (error) {
       return false;
     }
+  };
+
+  const addCompany = async (name: string): Promise<Tenant> => {
+    const res = await apiService.addLinkedCompany(name);
+    await syncTenantList();
+    return res.tenant as Tenant;
   };
 
   const value: AuthContextType = {
@@ -221,6 +277,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     login,
     logout,
     switchTenant,
+    refreshTenants: syncTenantList,
+    addCompany,
   };
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

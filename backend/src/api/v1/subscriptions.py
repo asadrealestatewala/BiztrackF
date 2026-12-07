@@ -65,6 +65,21 @@ def _apply_paypal_subscription_activation(
     )
     return True
 
+def _refuse_if_linked(tenant_id, db: Session):
+    """A linked company has no billing of its own: its main company's plan covers it."""
+    from ...config.database import get_tenant_by_id
+    from ...services.linked_companies import parent_tenant_id
+    tenant = get_tenant_by_id(str(tenant_id), db) if tenant_id else None
+    pid = parent_tenant_id(tenant)
+    if pid:
+        main = get_tenant_by_id(pid, db)
+        main_name = main.name if main else "the main company"
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"This company runs on the plan of {main_name}. Manage billing from {main_name}.",
+        )
+
+
 @router.get("/usage")
 async def get_usage_summary(
     tenant_id: str = Query(..., description="Tenant ID"),
@@ -143,6 +158,7 @@ async def upgrade_plan(
     db: Session = Depends(get_db)
 ):
     """Upgrade tenant to a new plan"""
+    _refuse_if_linked(upgrade_request.tenant_id, db)
     try:
         # Verify user has admin privileges for this tenant
         from ...api.dependencies import get_tenant_context, require_tenant_admin_or_super_admin
@@ -306,6 +322,7 @@ async def cancel_subscription(
     db: Session = Depends(get_db)
 ):
     """Cancel tenant subscription"""
+    _refuse_if_linked(tenant_id, db)
     try:
         # Verify user has admin privileges for this tenant
         from ...api.dependencies import get_tenant_context, require_tenant_admin_or_super_admin
@@ -388,6 +405,7 @@ async def reactivate_subscription(
     db: Session = Depends(get_db)
 ):
     """Reactivate cancelled subscription"""
+    _refuse_if_linked(tenant_id, db)
     try:
         # Verify user has admin privileges for this tenant
         from ...api.dependencies import get_tenant_context, require_tenant_admin_or_super_admin

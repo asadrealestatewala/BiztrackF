@@ -4,7 +4,10 @@ from typing import Optional, List
 
 from .....config.database import get_db
 from .....api.dependencies import get_current_user
-from .schemas import TenantStatusUpdate, TenantDeleteRequest, TenantStripeToggle, TenantUserPasswordReset, TenantAdminUserCreate
+from .schemas import (
+    TenantStatusUpdate, TenantDeleteRequest, TenantStripeToggle, TenantUserPasswordReset, TenantAdminUserCreate,
+    LinkedCompanyAdminCreate, LinkToMainCompany, ExistingUserLink,
+)
 from . import logic
 
 router = APIRouter()
@@ -105,3 +108,55 @@ async def add_tenant_user(
     return await logic.add_tenant_user(
         tenant_id, data, request, background_tasks, db, current_user
     )
+
+
+@router.get("/tenants/{tenant_id}/linked-companies")
+async def get_linked_companies(
+    tenant_id: str,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    return await logic.get_linked_companies(tenant_id, db, current_user)
+
+
+@router.post("/tenants/{tenant_id}/linked-companies")
+async def create_linked_company(
+    tenant_id: str,
+    data: LinkedCompanyAdminCreate,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    return await logic.create_linked_company(tenant_id, data, request, db, current_user)
+
+
+@router.put("/tenants/{tenant_id}/main-company")
+async def link_to_main_company(
+    tenant_id: str,
+    data: LinkToMainCompany,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    return await logic.link_to_main_company(tenant_id, data, request, db, current_user)
+
+
+@router.delete("/tenants/{tenant_id}/main-company")
+async def unlink_from_main_company(
+    tenant_id: str,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    return await logic.unlink_from_main_company(tenant_id, request, db, current_user)
+
+
+@router.post("/tenants/{tenant_id}/users/link-existing")
+async def link_existing_user(
+    tenant_id: str,
+    data: ExistingUserLink,
+    request: Request,
+    db: Session = Depends(get_db),
+    current_user=Depends(get_current_user),
+):
+    return await logic.link_existing_user(tenant_id, data, request, db, current_user)

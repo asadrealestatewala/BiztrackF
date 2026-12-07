@@ -9,6 +9,7 @@ import { User, LoginCredentials } from '../models/auth';
 import { apiService } from '../services/ApiService';
 import { SessionManager } from '../services/SessionManager';
 import { appCache } from '../services/appCache';
+import { resetTenantLogoCache } from '../hooks/useTenantLogo';
 import { unregisterStoredPushTokenFromBackend } from '../services/push/expoPush';
 
 export interface Tenant {
@@ -17,6 +18,10 @@ export interface Tenant {
   domain: string;
   role: string;
   joined_at: string;
+  logo_url?: string | null;
+  /** Set when this company runs on another (main) company's plan. */
+  parent_tenant_id?: string | null;
+  parent_name?: string | null;
 }
 
 interface AuthContextType {
@@ -28,6 +33,8 @@ interface AuthContextType {
   login: (credentials: LoginCredentials) => Promise<boolean>;
   logout: () => Promise<void>;
   switchTenant: (tenantId: string) => Promise<boolean>;
+  refreshTenants: () => Promise<Tenant[]>;
+  addCompany: (name: string) => Promise<Tenant>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -93,6 +100,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               apiService.setTenantId(storedTenants[0].id);
             }
           }
+          // Pick up companies added since sign-in (e.g. linked from the console).
+          void syncTenantList();
         } else {
           await sessionManager.clearSession();
           setUser(null);
@@ -151,16 +160,48 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const syncTenantList = async (): Promise<Tenant[]> => {
+    try {
+      const fresh = (await apiService.refreshTenants()) as Tenant[];
+      setTenants(fresh);
+      const tid = apiService.getTenantId();
+      const current = fresh.find((t) => t.id === tid);
+      if (current) {
+        setCurrentTenant(current);
+      } else if (fresh.length > 0) {
+        // The selected company is gone (access removed): open a valid one.
+        appCache.clear();
+        resetTenantLogoCache();
+        apiService.setTenantId(fresh[0].id);
+        setCurrentTenant(fresh[0]);
+      }
+      return fresh;
+    } catch {
+      return apiService.getUserTenants();
+    }
+  };
+
+  /**
+   * Switch company. Cached lists belong to one company, so clear them all; the
+   * app remounts its screens for the new company (keyed on the company id).
+   */
   const switchTenant = async (tenantId: string): Promise<boolean> => {
     try {
+      if (tenantId === apiService.getTenantId()) return true;
       const tenant = await apiService.switchTenant(tenantId);
+      appCache.clear();
+      resetTenantLogoCache(tenant?.logo_url ?? undefined);
       setCurrentTenant(tenant);
-      appCache.delete('plan_info');
-      appCache.delete('dashboard_overview');
       return true;
     } catch {
       return false;
     }
+  };
+
+  const addCompany = async (name: string): Promise<Tenant> => {
+    const res = await apiService.addLinkedCompany(name);
+    await syncTenantList();
+    return res.tenant as Tenant;
   };
 
   const value: AuthContextType = {
@@ -172,6 +213,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     login,
     logout,
     switchTenant,
+    refreshTenants: syncTenantList,
+    addCompany,
   };
 
   return (
