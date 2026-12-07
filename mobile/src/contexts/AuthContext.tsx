@@ -19,6 +19,8 @@ export interface Tenant {
   role: string;
   joined_at: string;
   logo_url?: string | null;
+  /** Company name from invoice settings, else the workspace name. */
+  display_name?: string | null;
   /** Set when this company runs on another (main) company's plan. */
   parent_tenant_id?: string | null;
   parent_name?: string | null;

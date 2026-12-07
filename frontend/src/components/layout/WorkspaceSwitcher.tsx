@@ -25,6 +25,10 @@ import {
 import { useAuth, type Tenant } from "@/src/contexts/AuthContext";
 import { extractErrorMessage } from "@/src/utils/errorUtils";
 
+function companyName(t: Tenant): string {
+  return (t.display_name || t.name || "?").trim() || "?";
+}
+
 function CompanyMark({ tenant, size = 28 }: { tenant: Tenant; size?: number }) {
   if (tenant.logo_url) {
     return (
@@ -39,7 +43,7 @@ function CompanyMark({ tenant, size = 28 }: { tenant: Tenant; size?: number }) {
       />
     );
   }
-  const initial = (tenant.name || "?").trim().charAt(0).toUpperCase();
+  const initial = companyName(tenant).trim().charAt(0).toUpperCase();
   return (
     <span
       aria-hidden
@@ -90,7 +94,7 @@ export default function WorkspaceSwitcher() {
     try {
       setAdding(true);
       const created = await addCompany(name.trim());
-      toast.success(`${created.name} added. Opening it now.`);
+      toast.success(`${companyName(created)} added. Opening it now.`);
       setAddOpen(false);
       setName("");
       await switchTenant(created.id);
@@ -108,7 +112,7 @@ export default function WorkspaceSwitcher() {
           <Button
             variant="outline"
             className="h-10 max-w-[9.5rem] gap-2 px-2 sm:max-w-[18rem]"
-            aria-label={`Current company: ${currentTenant.name}. Switch company`}
+            aria-label={`Current company: ${companyName(currentTenant)}. Switch company`}
           >
             {switchingTo ? (
               <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
@@ -116,7 +120,7 @@ export default function WorkspaceSwitcher() {
               <CompanyMark tenant={currentTenant} size={24} />
             )}
             <span className="min-w-0 flex-1 truncate text-left text-sm font-medium">
-              {currentTenant.name}
+              {companyName(currentTenant)}
             </span>
             <ChevronsUpDown className="h-4 w-4 shrink-0 text-gray-500" />
           </Button>
@@ -136,7 +140,7 @@ export default function WorkspaceSwitcher() {
               >
                 <CompanyMark tenant={t} />
                 <span className="min-w-0 flex-1">
-                  <span className="block truncate font-medium">{t.name}</span>
+                  <span className="block truncate font-medium">{companyName(t)}</span>
                   {t.parent_name ? (
                     <span className="block truncate text-xs text-muted-foreground">
                       On {t.parent_name}&apos;s plan
