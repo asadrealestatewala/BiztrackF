@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { apiService } from "@/src/services/ApiService";
+import { extractErrorMessage } from "@/src/utils/errorUtils";
 import HRMService from "@/src/services/HRMService";
 import type { Product, POSCategoriesResponse } from "@/src/models/pos";
 import type { Supplier } from "@/src/models/hrm/supplier";
@@ -106,10 +107,18 @@ export function CreateProductDialog({
       );
       handleClose(false);
       onSaved(response.product);
-    } catch {
-      toast.error(
-        isEditing ? "Failed to update product" : "Failed to create product",
-      );
+    } catch (error: any) {
+      const fallback = isEditing
+        ? "Failed to update product"
+        : "Failed to create product";
+      // No response, or a 502/503/504 from the proxy, means the server could
+      // not be reached (for example during a deploy), not that the form is wrong.
+      const status = error?.response?.status;
+      const serverDown = !error?.response || (status >= 502 && status <= 504);
+      const message = serverDown
+        ? `${fallback}: the server is not responding. Please try again in a minute.`
+        : extractErrorMessage(error, fallback);
+      toast.error(message);
     }
   };
 
