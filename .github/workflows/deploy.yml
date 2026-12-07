@@ -189,14 +189,10 @@ jobs:
             echo "Backend dependencies synced"
           ENDSSH
 
-  # Migrations stop the backend (scripts/run-migrations.sh), and it only comes
-  # back in restart-services. Run them after the frontend build so the backend
-  # is down for seconds, not for the whole build (users saw "Failed to create
-  # product" on 2026-12-07 because the API was down for ~8 minutes).
   run-migrations:
     runs-on: ubuntu-latest
-    needs: [check-changes, sync-code, deploy-backend, deploy-frontend]
-    if: ${{ !cancelled() && needs.check-changes.outputs.migrations == 'true' && needs.sync-code.result == 'success' && needs.deploy-backend.result != 'failure' && needs.deploy-frontend.result != 'failure' }}
+    needs: [check-changes, sync-code, deploy-backend]
+    if: needs.check-changes.outputs.migrations == 'true'
     steps:
       - name: Setup SSH
         uses: webfactory/ssh-agent@v0.9.0

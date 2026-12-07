@@ -120,22 +120,20 @@ def convert_products_to_pydantic(db: Session, tenant_id: str, db_products):
 
 def _sku_taken_detail(sku: str) -> str:
     return (
-        f'SKU "{sku}" is already used by another product. '
+        f'SKU "{sku}" is already used by another product in your inventory. '
         "Please enter a different SKU."
     )
 
 
 def _ensure_sku_free(
-    db: Session, sku: Optional[str], exclude_id: Optional[str] = None
+    db: Session, tenant_id: str, sku: Optional[str], exclude_id: Optional[str] = None
 ) -> None:
-    """Reject a SKU that another product already uses, with a clear message.
-
-    The products.sku column is unique across the whole database (not per
-    workspace), so the check is not limited to this tenant.
-    """
+    """Reject a SKU that another product in this workspace already uses."""
     if not sku:
         return
-    query = db.query(DBProduct.id).filter(DBProduct.sku == sku)
+    query = db.query(DBProduct.id).filter(
+        DBProduct.tenant_id == tenant_id, DBProduct.sku == sku
+    )
     if exclude_id:
         query = query.filter(DBProduct.id != exclude_id)
     if query.first() is not None:
@@ -307,7 +305,7 @@ def create_pos_product(
     product_data.sku = (product_data.sku or "").strip()
     if not product_data.sku:
         raise HTTPException(status_code=400, detail="SKU is required")
-    _ensure_sku_free(db, product_data.sku)
+    _ensure_sku_free(db, tenant_context["tenant_id"], product_data.sku)
     try:
         product_dict = product_data.dict()
 
@@ -393,7 +391,7 @@ def update_pos_product(
         product_data.sku = product_data.sku.strip()
         if not product_data.sku:
             raise HTTPException(status_code=400, detail="SKU is required")
-        _ensure_sku_free(db, product_data.sku, product_id)
+        _ensure_sku_free(db, tenant_context["tenant_id"], product_data.sku, product_id)
     try:
         product_dict = product_data.dict(exclude_unset=True)
         mapped_data = {}
