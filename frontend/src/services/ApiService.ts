@@ -73,10 +73,38 @@ export class ApiService {
     if (typeof window !== "undefined") {
       if (tenantId) {
         localStorage.setItem("currentTenantId", tenantId);
+        this.rememberLastTenant(tenantId);
       } else {
         localStorage.removeItem("currentTenantId");
         localStorage.removeItem("userTenants");
       }
+    }
+  }
+
+  // The company each login last worked in, so sign-in reopens it.
+  private lastTenantKey(): string | null {
+    const user = this.sessionManager?.getUser?.() as
+      | { userId?: string; id?: string; email?: string }
+      | null
+      | undefined;
+    const who = user?.userId || user?.id || user?.email;
+    return who ? `lastTenantId:${who}` : null;
+  }
+
+  private rememberLastTenant(tenantId: string) {
+    try {
+      const key = this.lastTenantKey();
+      if (key) localStorage.setItem(key, tenantId);
+    } catch {}
+  }
+
+  getLastTenantId(): string | null {
+    if (typeof window === "undefined") return null;
+    try {
+      const key = this.lastTenantKey();
+      return key ? localStorage.getItem(key) : null;
+    } catch {
+      return null;
     }
   }
 
@@ -195,7 +223,9 @@ export class ApiService {
         const tenantId = this.getTenantId();
         console.log("[ApiService Interceptor] Tenant ID:", tenantId);
 
-        if (tenantId) {
+        // Keep a workspace header that was set on purpose (queued offline
+        // changes replay with the company they were made in).
+        if (tenantId && !config.headers["X-Tenant-ID"]) {
           config.headers["X-Tenant-ID"] = tenantId;
           console.log(
             "[ApiService Interceptor] X-Tenant-ID header set:",
@@ -519,8 +549,12 @@ export class ApiService {
             // Store all tenants in localStorage
             this.setUserTenants(tenantsResponse.tenants);
 
-            // Set the first tenant as current tenant
-            this.setTenantId(tenantsResponse.tenants[0].id);
+            // Reopen the company this login used last, else the first one.
+            const last = this.getLastTenantId();
+            const reopen = tenantsResponse.tenants.find(
+              (t: any) => t.id === last,
+            );
+            this.setTenantId((reopen || tenantsResponse.tenants[0]).id);
           }
         } catch (tenantError) {
           // Continue without tenant - some endpoints might still work
@@ -639,6 +673,11 @@ export class ApiService {
     domain?: string;
   }) {
     return this.post("/tenants/subscribe", data);
+  }
+
+  // Add another company to this login, on the current company's plan.
+  async addLinkedCompany(name: string) {
+    return this.post("/tenants/companies", { name });
   }
 
   async createTenantFromLanding(data: {

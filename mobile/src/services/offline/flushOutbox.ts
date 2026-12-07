@@ -9,7 +9,11 @@ const replayHeaders = { 'X-Biztrack-Offline-Replay': '1' };
 
 async function sendOne(m: OfflineMutation): Promise<void> {
   const body = m.body;
-  const cfg = { headers: replayHeaders };
+  const cfg = {
+    headers: m.tenantId
+      ? { ...replayHeaders, 'X-Tenant-ID': m.tenantId }
+      : replayHeaders,
+  };
   switch (m.method) {
     case 'POST':
       await apiService.post(m.url, body, cfg);

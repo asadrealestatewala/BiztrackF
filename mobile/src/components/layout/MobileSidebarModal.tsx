@@ -15,6 +15,7 @@ import { AppModal } from '../../components/layout/AppModal';
 import { VerifiedCompanyBadge } from '../common/VerifiedCompanyBadge';
 import { BizTrackLogo } from '../brand/BizTrackLogo';
 import { useTenantLogo } from '../../hooks/useTenantLogo';
+import { CompanySwitcher } from './CompanySwitcher';
 
 const EMPLOYEE_PROJECT_DUP_PATHS = new Set(['/tasks', '/time-tracking']);
 
@@ -220,6 +221,7 @@ export function MobileSidebarModal({
                 </Text>
               </View>
             ) : null}
+            <CompanySwitcher onSwitched={onClose} />
           </View>
 
           <View className="border-b border-slate-200 px-3 py-3">

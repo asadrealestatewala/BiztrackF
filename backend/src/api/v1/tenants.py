@@ -1,7 +1,7 @@
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, Header, HTTPException, status
 from sqlalchemy.orm import Session
-from typing import List
+from typing import List, Optional
 from datetime import datetime, timedelta
 import uuid
 import logging
@@ -27,11 +27,16 @@ from ...models.common import TenantRole, SubscriptionStatus
 # Import the ledger seeding function from services
 from ...services.ledger_seeding import create_default_chart_of_accounts
 
-from ...api.dependencies import get_current_user, require_super_admin, require_platform_permission, require_tenant_admin_or_super_admin
+from ...api.dependencies import get_current_user, get_tenant_context, require_super_admin, require_platform_permission, require_tenant_admin_or_super_admin
 from ...services.rbac_service import RBACService
 from ...services.stripe_service import stripe_service
 from ...services.paypal_service import paypal_service
 import os
+from pydantic import BaseModel
+
+
+class LinkedCompanyCreate(BaseModel):
+    name: str
 
 @router.get("/plans", response_model=PlansResponse)
 async def get_available_plans(db: Session = Depends(get_db)):
@@ -329,22 +334,94 @@ async def get_my_tenants(
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get all tenants for the current user"""
+    """Workspaces (companies) the current user can switch between.
+
+    Only active workspaces where the user's membership is active are listed. Each
+    entry says whether it is linked to (billed through) a main company.
+    """
+    from ...services.linked_companies import parent_tenant_id
+
     tenant_users = get_user_tenants(str(current_user.id), db)
-    
+
     tenants = []
+    names = {}
     for tenant_user in tenant_users:
         tenant = get_tenant_by_id(str(tenant_user.tenant_id), db)
-        if tenant:
-            tenants.append({
-                "id": str(tenant.id),
-                "name": tenant.name,
-                "domain": tenant.domain,
-                "role": tenant_user.role,
-                "joined_at": tenant_user.joinedAt
-            })
-    
+        if not tenant or not tenant.isActive:
+            continue
+        names[str(tenant.id)] = tenant.name
+        pid = parent_tenant_id(tenant)
+        tenants.append({
+            "id": str(tenant.id),
+            "name": tenant.name,
+            "domain": tenant.domain,
+            "role": tenant_user.role,
+            "logo_url": tenant.logo_url,
+            "isActive": True,
+            "parent_tenant_id": pid,
+            "joined_at": tenant_user.joinedAt
+        })
+
+    for t in tenants:
+        pid = t.get("parent_tenant_id")
+        if pid:
+            if pid not in names:
+                parent = get_tenant_by_id(pid, db)
+                names[pid] = parent.name if parent else None
+            t["parent_name"] = names.get(pid)
+
+    # Main companies first, each followed by its linked companies, then by name.
+    def sort_key(t):
+        group = t.get("parent_tenant_id") or t["id"]
+        return ((names.get(group) or t["name"]).lower(), group, 1 if t.get("parent_tenant_id") else 0, t["name"].lower())
+
+    tenants.sort(key=sort_key)
     return {"tenants": tenants}
+
+
+@router.post("/companies")
+async def add_linked_company(
+    req: LinkedCompanyCreate,
+    current_user = Depends(get_current_user),
+    tenant_context: dict = Depends(get_tenant_context),
+    db: Session = Depends(get_db)
+):
+    """Owner adds another company to their login, on the current company's plan.
+
+    The new company is a separate, empty workspace (its own customers, vehicles,
+    invoices, logo, invoice settings and staff). It is billed through the main
+    company, so there is no checkout.
+    """
+    from ...services import linked_companies as lc
+
+    current = get_tenant_by_id(tenant_context["tenant_id"], db)
+    if not current:
+        raise HTTPException(status_code=404, detail="Workspace not found")
+    main = lc.main_company(db, current)
+    if not lc.is_owner(db, main.id, current_user.id):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the owner of the main company can add companies",
+        )
+
+    tenant = lc.create_linked_company(
+        db, main, req.name, owner=current_user, created_by=current_user.id
+    )
+    logger.info("Linked company %s created under %s by %s", tenant.id, main.id, current_user.id)
+    return {
+        "success": True,
+        "tenant": {
+            "id": str(tenant.id),
+            "name": tenant.name,
+            "domain": tenant.domain,
+            "role": "owner",
+            "logo_url": None,
+            "isActive": True,
+            "parent_tenant_id": str(main.id),
+            "parent_name": main.name,
+        },
+    }
+
 
 @router.get("/{tenant_id}")
 async def get_tenant(
@@ -419,37 +496,66 @@ async def get_tenant_users_list(
 
 @router.get("/current/subscription")
 async def get_tenant_subscription(
+    x_tenant_id: Optional[str] = Header(None, alias="X-Tenant-ID"),
     current_user = Depends(get_current_user),
     db: Session = Depends(get_db)
 ):
-    """Get current tenant's subscription information"""
+    """Get the selected workspace's subscription (the X-Tenant-ID one).
+
+    For a linked company this is its main company's plan. Falls back to the
+    user's first workspace when no header is sent (older clients).
+    """
+    from ...services.linked_companies import parent_tenant_id, LINKED_PROVIDER
     try:
-        # Get user's current tenant
         tenant_users = get_user_tenants(current_user.id, db)
         if not tenant_users:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="User not associated with any tenant"
             )
-        
-        # Get the first active tenant (you might want to handle multiple tenants differently)
-        tenant_user = next((tu for tu in tenant_users if tu.isActive), None)
+
+        tenant_user = None
+        if x_tenant_id:
+            tenant_user = next((tu for tu in tenant_users if str(tu.tenant_id) == x_tenant_id), None)
+            if not tenant_user:
+                raise HTTPException(
+                    status_code=status.HTTP_403_FORBIDDEN,
+                    detail="Access denied to this workspace"
+                )
+        if tenant_user is None:
+            tenant_user = next((tu for tu in tenant_users if tu.isActive), None)
         if not tenant_user:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="No active tenant found"
             )
-        
+
         tenant_id = str(tenant_user.tenant_id)
-        
-        # Get subscription for this tenant
-        subscription = get_subscription_by_tenant(tenant_id, db)
+        tenant = get_tenant_by_id(tenant_id, db)
+        main_id = parent_tenant_id(tenant)
+        main_name = None
+        billing_tenant_id = tenant_id
+        if main_id:
+            main = get_tenant_by_id(main_id, db)
+            if main:
+                billing_tenant_id = main_id
+                main_name = main.name
+
+        # Get subscription (a linked company uses its main company's)
+        subscription = get_subscription_by_tenant(billing_tenant_id, db)
         if not subscription:
             raise HTTPException(
                 status_code=status.HTTP_404_NOT_FOUND,
                 detail="No subscription found for tenant"
             )
-        
+
+        if billing_tenant_id != tenant_id:
+            # Keep the linked company's own plan row in step with the main company's.
+            own = get_subscription_by_tenant(tenant_id, db)
+            if own and own.payment_provider == LINKED_PROVIDER and own.planId != subscription.planId:
+                own.planId = subscription.planId
+                db.commit()
+
         # Get plan details
         plan = subscription.plan
         if not plan:
@@ -460,6 +566,7 @@ async def get_tenant_subscription(
         
         return {
             "success": True,
+            "linked_to": {"id": billing_tenant_id, "name": main_name} if main_name else None,
             "subscription": {
                 "id": str(subscription.id),
                 "status": subscription.status,

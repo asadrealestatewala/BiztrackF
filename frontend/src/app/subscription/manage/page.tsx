@@ -91,6 +91,10 @@ export default function SubscriptionManagePage() {
   const [availablePlans, setAvailablePlans] = useState<any[]>([]);
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [upgrading, setUpgrading] = useState(false);
+  // Set when this company runs on another (main) company's plan.
+  const [linkedTo, setLinkedTo] = useState<{ id: string; name: string } | null>(
+    null,
+  );
 
   const tenantId = apiService.getTenantId();
 
@@ -116,6 +120,7 @@ export default function SubscriptionManagePage() {
       if (subscriptionRes?.subscription) {
         setSubscription(subscriptionRes.subscription);
       }
+      setLinkedTo(subscriptionRes?.linked_to || null);
 
       if (billingRes) {
         setBillingInfo(billingRes);
@@ -283,6 +288,16 @@ export default function SubscriptionManagePage() {
             Back to Dashboard
           </Button>
         </div>
+
+        {linkedTo ? (
+          <Card className="border-blue-200 bg-blue-50/60">
+            <CardContent className="pt-6 text-sm text-blue-900">
+              This company runs on the plan of <strong>{linkedTo.name}</strong>,
+              at no extra cost. To change the plan or billing, switch to{" "}
+              {linkedTo.name} and manage it there.
+            </CardContent>
+          </Card>
+        ) : null}
 
         <div className="grid gap-6 md:grid-cols-2">
           <Card>
@@ -472,6 +487,7 @@ export default function SubscriptionManagePage() {
           </Card>
         )}
 
+        {!linkedTo && (
         <Card>
           <CardHeader>
             <CardTitle>Actions</CardTitle>
@@ -509,6 +525,7 @@ export default function SubscriptionManagePage() {
             </div>
           </CardContent>
         </Card>
+        )}
       </div>
 
       <Dialog open={cancelDialogOpen} onOpenChange={setCancelDialogOpen}>

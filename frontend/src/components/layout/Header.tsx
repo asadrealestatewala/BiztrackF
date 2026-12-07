@@ -20,6 +20,7 @@ import { usePermissions } from "@/src/hooks/usePermissions";
 import { getInitials } from "../../lib/utils";
 import NotificationBell from "../notifications/NotificationBell";
 import { BizTrackLogo } from "../brand/BizTrackLogo";
+import WorkspaceSwitcher from "./WorkspaceSwitcher";
 
 interface HeaderProps {
   onMenuClick: () => void;
@@ -68,7 +69,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
       ) : null}
       <div className="flex h-16 items-center justify-between px-4 md:px-6">
         {/* Left side - Menu button */}
-        <div className="flex items-center gap-4">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-4">
           <Button
             variant="ghost"
             size="icon"
@@ -78,6 +79,7 @@ export default function Header({ onMenuClick }: HeaderProps) {
             <Menu className="h-5 w-5" />
           </Button>
           <BizTrackLogo size="sm" href="/dashboard" className="md:hidden" useWorkspaceLogo />
+          <WorkspaceSwitcher />
         </div>
 
         {/* Right side - Notifications and User menu */}

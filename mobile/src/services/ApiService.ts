@@ -73,6 +73,8 @@ export class ApiService {
       try {
         if (tenantId) {
           await AsyncStorage.setItem('currentTenantId', tenantId);
+          // Remembered across sign-outs so the next sign-in reopens this company.
+          await AsyncStorage.setItem('lastTenantId', tenantId);
         } else {
           await AsyncStorage.multiRemove(['currentTenantId', 'userTenants']);
           this.userTenantsCache = [];
@@ -139,7 +141,9 @@ export class ApiService {
         config.headers.Authorization = `Bearer ${token}`;
 
         const tenantId = this.getTenantId();
-        if (tenantId) {
+        // Keep a company header set on purpose (offline changes replay to the
+        // company they were made in, even after switching).
+        if (tenantId && !config.headers['X-Tenant-ID']) {
           config.headers['X-Tenant-ID'] = tenantId;
         }
 
@@ -227,6 +231,9 @@ export class ApiService {
                   method: method.toUpperCase() as OfflineMutation['method'],
                   url,
                   body,
+                  tenantId:
+                    (hdrs?.['X-Tenant-ID'] as string | undefined) ||
+                    this.getTenantId(),
                 });
               } catch {
                 // ignore
@@ -317,8 +324,13 @@ export class ApiService {
             // Store all tenants in localStorage
             this.setUserTenants(tenantsResponse.tenants);
 
-            // Set the first tenant as current tenant
-            this.setTenantId(tenantsResponse.tenants[0].id);
+            // Reopen the company used last on this phone, else the first one.
+            let last: string | null = null;
+            try {
+              last = await AsyncStorage.getItem('lastTenantId');
+            } catch {}
+            const reopen = tenantsResponse.tenants.find((t: any) => t.id === last);
+            this.setTenantId((reopen || tenantsResponse.tenants[0]).id);
           }
         } catch (tenantError) {
           // Continue without tenant - some endpoints might still work
@@ -486,6 +498,11 @@ export class ApiService {
 
   async getTenant(tenantId: string) {
     return this.get(`/tenants/${tenantId}`);
+  }
+
+  // Add another company to this login, on the current company's plan.
+  async addLinkedCompany(name: string) {
+    return this.post('/tenants/companies', { name });
   }
 
   async switchTenant(tenantId: string) {

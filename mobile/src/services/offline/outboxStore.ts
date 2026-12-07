@@ -8,6 +8,8 @@ export type OfflineMutation = {
   method: 'POST' | 'PUT' | 'PATCH' | 'DELETE';
   url: string;
   body?: unknown;
+  /** Company the change was made in; replayed to that company, not the current one. */
+  tenantId?: string | null;
   createdAt: number;
 };
 

@@ -119,12 +119,38 @@ class TenantMiddleware:
                     detail="Tenant is inactive"
                 )
             
+            # A linked company runs on its main company's plan, so access and plan
+            # limits follow the main company's subscription. Records stay separate.
+            billing_tenant = tenant
+            from ..services.linked_companies import parent_tenant_id as _parent_tenant_id
+            _pid = _parent_tenant_id(tenant)
+            if _pid:
+                parent = get_tenant_by_id(_pid, db)
+                if not parent or not parent.isActive:
+                    raise HTTPException(
+                        status_code=status.HTTP_403_FORBIDDEN,
+                        detail="The main company for this workspace is inactive"
+                    )
+                billing_tenant = parent
+
             # Get subscription
-            subscription = get_subscription_by_tenant(tenant_id, db)
+            subscription = get_subscription_by_tenant(str(billing_tenant.id), db)
+
+            if billing_tenant is not tenant and subscription and subscription.planId:
+                # Keep the linked company's own plan row in step with the main
+                # company's, so pages that read it directly see the same plan.
+                try:
+                    own = get_subscription_by_tenant(tenant_id, db)
+                    if own and own.payment_provider == "linked" and own.planId != subscription.planId:
+                        own.planId = subscription.planId
+                        db.commit()
+                except Exception as sync_err:
+                    db.rollback()
+                    logger.warning(f"Linked company plan sync failed for {tenant_id}: {sync_err}")
             
             # Testing bypass: when stripe_required is False, skip Stripe/subscription
             # enforcement so users can log in with just credentials.
-            stripe_required = getattr(tenant, "stripe_required", True)
+            stripe_required = getattr(billing_tenant, "stripe_required", True)
             
             if stripe_required:
                 if not subscription:
@@ -188,6 +214,7 @@ class TenantMiddleware:
                 "trial_ends": subscription.endDate if (subscription and subscription.status == "trial") else None,
                 "auto_renew": subscription.autoRenew if subscription else True,
                 "stripe_required": stripe_required,
+                "billing_tenant_id": str(billing_tenant.id),
             }
             
             # Cache the result
