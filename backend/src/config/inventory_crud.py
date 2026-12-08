@@ -127,54 +127,50 @@ def update_warehouse(warehouse_id: str, update_data: dict, db: Session, tenant_i
         db.refresh(warehouse)
     return warehouse
 
+class WarehouseInUseError(Exception):
+    """Raised when a warehouse still has records that depend on it."""
+
+
 def delete_warehouse(warehouse_id: str, db: Session, tenant_id: str = None) -> bool:
-    """Delete warehouse and all related records"""
+    """Delete a warehouse.
+
+    Refuses (WarehouseInUseError) if stock movements, purchase orders,
+    receivings or storage locations still reference it, instead of silently
+    deleting history or failing on foreign keys.
+    """
+    warehouse = get_warehouse_by_id(warehouse_id, db, tenant_id)
+    if not warehouse:
+        return False
+
+    from .inventory_models import StockMovement, StorageLocation, PurchaseOrder, Receiving
+    checks = [
+        ("stock movements", StockMovement),
+        ("purchase orders", PurchaseOrder),
+        ("receivings", Receiving),
+        ("storage locations", StorageLocation),
+    ]
+    used = []
+    for label, model in checks:
+        count = db.query(model).filter(model.warehouseId == warehouse_id).count()
+        if count:
+            used.append(f"{count} {label}")
+    if used:
+        raise WarehouseInUseError(
+            f"This warehouse can't be deleted because it still has {', '.join(used)}. "
+            "Move or remove those first, or mark the warehouse inactive instead."
+        )
+
     try:
-        warehouse = get_warehouse_by_id(warehouse_id, db, tenant_id)
-        if not warehouse:
-            return False
-        
-        # Delete related stock movements first
-        from .inventory_models import StockMovement
-        stock_movements = db.query(StockMovement).filter(
-            StockMovement.warehouseId == warehouse_id
-        ).all()
-        for movement in stock_movements:
-            db.delete(movement)
-        
-        # Delete related storage locations
-        from .inventory_models import StorageLocation
-        storage_locations = db.query(StorageLocation).filter(
-            StorageLocation.warehouseId == warehouse_id
-        ).all()
-        for location in storage_locations:
-            db.delete(location)
-        
-        # Delete related purchase orders
-        from .inventory_models import PurchaseOrder
-        purchase_orders = db.query(PurchaseOrder).filter(
-            PurchaseOrder.warehouseId == warehouse_id
-        ).all()
-        for po in purchase_orders:
-            db.delete(po)
-        
-        # Delete related receivings
-        from .inventory_models import Receiving
-        receivings = db.query(Receiving).filter(
-            Receiving.warehouseId == warehouse_id
-        ).all()
-        for receiving in receivings:
-            db.delete(receiving)
-        
-        # Finally delete the warehouse
         db.delete(warehouse)
         db.commit()
         return True
-        
     except Exception as e:
         db.rollback()
         print(f"Error deleting warehouse: {str(e)}")
-        return False
+        raise WarehouseInUseError(
+            "This warehouse is still linked to other records (for example returns or dumps), so it can't be deleted. "
+            "Mark it inactive instead."
+        )
 
 # PurchaseOrder functions
 def get_purchase_order_by_id(po_id: str, db: Session, tenant_id: str = None) -> Optional[PurchaseOrder]:
