@@ -43,6 +43,7 @@ import { inventoryService } from "../../../services/InventoryService";
 import { Warehouse as WarehouseType } from "../../../models/inventory";
 import { DashboardLayout } from "../../../components/layout";
 import { formatDate } from "../../../lib/utils";
+import { extractErrorMessage } from "../../../utils/errorUtils";
 import { useCrudPermissions } from "@/src/hooks/usePermissions";
 
 export default function WarehousesPage() {
@@ -69,6 +70,7 @@ function WarehousesContent() {
   const [warehouseToDelete, setWarehouseToDelete] =
     useState<WarehouseType | null>(null);
   const [deleteLoading, setDeleteLoading] = useState(false);
+  const [deleteError, setDeleteError] = useState("");
   const [mounted, setMounted] = useState(false);
 
   useEffect(() => {
@@ -113,6 +115,7 @@ function WarehousesContent() {
 
   const openDeleteDialog = (warehouse: WarehouseType) => {
     setWarehouseToDelete(warehouse);
+    setDeleteError("");
     setIsDeleteDialogOpen(true);
   };
 
@@ -127,9 +130,13 @@ function WarehousesContent() {
     try {
       setDeleteLoading(true);
       await inventoryService.deleteWarehouse(warehouseToDelete.id);
+      setDeleteError("");
       fetchWarehouses();
       closeDeleteDialog();
-    } catch (error) {
+    } catch (error: any) {
+      setDeleteError(
+        extractErrorMessage(error, "Could not delete the warehouse. Please try again."),
+      );
     } finally {
       setDeleteLoading(false);
     }
@@ -380,6 +387,11 @@ function WarehousesContent() {
                 be undone.
               </DialogDescription>
             </DialogHeader>
+            {deleteError && (
+              <div className="mt-3 rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">
+                {deleteError}
+              </div>
+            )}
             <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end mt-4">
               <Button
                 variant="outline"

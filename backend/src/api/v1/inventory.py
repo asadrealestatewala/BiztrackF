@@ -334,7 +334,11 @@ def delete_warehouse_endpoint(
     _: dict = Depends(require_permission(ModulePermission.INVENTORY_DELETE.value))
 ):
     """Delete a warehouse"""
-    success = delete_warehouse(warehouse_id, db, str(tenant_context["tenant_id"]))
+    from ...config.inventory_crud import WarehouseInUseError
+    try:
+        success = delete_warehouse(warehouse_id, db, str(tenant_context["tenant_id"]))
+    except WarehouseInUseError as e:
+        raise HTTPException(status_code=409, detail=str(e))
     if not success:
         raise HTTPException(status_code=404, detail="Warehouse not found")
     return {"message": "Warehouse deleted successfully"}
