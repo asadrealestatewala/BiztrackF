@@ -37,6 +37,7 @@ interface AuthContextType {
   switchTenant: (tenantId: string) => Promise<boolean>;
   refreshTenants: () => Promise<Tenant[]>;
   addCompany: (name: string) => Promise<Tenant>;
+  removeCompany: (tenantId: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -206,6 +207,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return res.tenant as Tenant;
   };
 
+  const removeCompany = async (tenantId: string): Promise<void> => {
+    const res = await apiService.removeLinkedCompany(tenantId);
+    const wasCurrent = tenantId === apiService.getTenantId();
+    const fresh = (await apiService.refreshTenants()) as Tenant[];
+    setTenants(fresh);
+    if (wasCurrent) {
+      // We were inside the removed company: reopen its main company.
+      const next = fresh.find((t) => t.id === res?.main_tenant_id) || fresh[0];
+      if (next) {
+        appCache.clear();
+        resetTenantLogoCache(next.logo_url ?? undefined);
+        apiService.setTenantId(next.id);
+        setCurrentTenant(next);
+      }
+    }
+  };
+
   const value: AuthContextType = {
     user,
     loading,
@@ -217,6 +235,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     switchTenant,
     refreshTenants: syncTenantList,
     addCompany,
+    removeCompany,
   };
 
   return (

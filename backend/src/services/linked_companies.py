@@ -265,6 +265,29 @@ def link_existing_company(db: Session, tenant: Tenant, main: Tenant) -> Tenant:
     return tenant
 
 
+def remove_linked_company(db: Session, tenant: Tenant, by_user_id) -> Tenant:
+    """Owner removes an extra company: it is switched off and hidden, not wiped.
+
+    Its records stay in the database so the console can restore it (Activate)
+    or delete it for good. The main company can never be removed this way.
+    """
+    if not parent_tenant_id(tenant):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="This is your main company, so it can't be removed here",
+        )
+    if not tenant.isActive:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="This company is already removed")
+    settings = dict(tenant.settings) if isinstance(tenant.settings, dict) else {}
+    settings["removed_at"] = datetime.utcnow().isoformat()
+    settings["removed_by"] = str(by_user_id)
+    tenant.settings = settings
+    tenant.isActive = False
+    db.commit()
+    db.refresh(tenant)
+    return tenant
+
+
 def unlink_company(db: Session, tenant: Tenant) -> Tenant:
     """Stop billing ``tenant`` through its main company. It gets a 14-day trial of its own."""
     from datetime import timedelta
