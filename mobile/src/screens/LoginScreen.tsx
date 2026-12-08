@@ -1,4 +1,5 @@
-import { useState, useCallback } from 'react';
+import { useState, useCallback, useEffect } from 'react';
+import AsyncStorage from '@react-native-async-storage/async-storage';
 import { View, Text, TextInput, Pressable, ActivityIndicator, KeyboardAvoidingView, Platform, ScrollView } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth } from '../contexts/AuthContext';
@@ -8,6 +9,8 @@ import { VerifiedCompanyBadge } from '../components/common/VerifiedCompanyBadge'
 import { BizTrackLogo } from '../components/brand/BizTrackLogo';
 import { getApiBaseUrl } from '../config/apiConfig';
 
+const REMEMBER_EMAIL_KEY = 'rememberedLoginEmail';
+
 export function LoginScreen() {
   const { login } = useAuth();
   const [email, setEmail] = useState('');
@@ -15,6 +18,15 @@ export function LoginScreen() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [rememberEmail, setRememberEmail] = useState(true);
+
+  useEffect(() => {
+    AsyncStorage.getItem(REMEMBER_EMAIL_KEY)
+      .then((saved) => {
+        if (saved) setEmail((cur) => cur || saved);
+      })
+      .catch(() => {});
+  }, []);
 
   const onEmailChange = useCallback((t: string) => {
     setEmail(t);
@@ -35,7 +47,13 @@ export function LoginScreen() {
         password,
       } as LoginCredentials);
 
-      if (!success) {
+      if (success) {
+        if (rememberEmail) {
+          AsyncStorage.setItem(REMEMBER_EMAIL_KEY, email.trim()).catch(() => {});
+        } else {
+          AsyncStorage.removeItem(REMEMBER_EMAIL_KEY).catch(() => {});
+        }
+      } else {
         const msg = 'Invalid email or password';
         setError(msg);
       }
@@ -103,6 +121,9 @@ export function LoginScreen() {
                 keyboardType="email-address"
                 autoCapitalize="none"
                 autoCorrect={false}
+                autoComplete="username"
+                textContentType="username"
+                importantForAutofill="yes"
                 value={email}
                 onChangeText={onEmailChange}
               />
@@ -118,6 +139,12 @@ export function LoginScreen() {
                   placeholder="••••••••"
                   placeholderTextColor="#94a3b8"
                   secureTextEntry={!showPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                  autoComplete="current-password"
+                  textContentType="password"
+                  importantForAutofill="yes"
+                  onSubmitEditing={handleSubmit}
                   value={password}
                   onChangeText={onPasswordChange}
                 />
@@ -134,6 +161,19 @@ export function LoginScreen() {
                 </Pressable>
               </View>
             </View>
+
+            <Pressable
+              className="flex-row items-center gap-2"
+              onPress={() => setRememberEmail((r) => !r)}
+              hitSlop={6}
+            >
+              <Ionicons
+                name={rememberEmail ? 'checkbox' : 'square-outline'}
+                size={22}
+                color={rememberEmail ? '#4f46e5' : '#64748b'}
+              />
+              <Text className="text-sm text-slate-700">Remember my email</Text>
+            </Pressable>
 
             <Pressable
               className="mt-2 items-center rounded-lg bg-indigo-600 py-3.5 active:bg-indigo-700 disabled:opacity-50"

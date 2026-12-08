@@ -123,7 +123,9 @@ export default function AuthForm({ mode, onSuccess }: AuthFormProps) {
               <Label htmlFor="email">Email</Label>
               <Input
                 id="email"
+                name="email"
                 type="email"
+                autoComplete={mode === "login" ? "username" : "email"}
                 required
                 value={formData.email}
                 onChange={(e) =>
@@ -180,7 +182,11 @@ export default function AuthForm({ mode, onSuccess }: AuthFormProps) {
               <div className="relative">
                 <Input
                   id="password"
+                  name="password"
                   type={showPassword ? "text" : "password"}
+                  autoComplete={
+                    mode === "login" ? "current-password" : "new-password"
+                  }
                   required
                   value={formData.password}
                   onChange={(e) =>
