@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from "react";
 import { toast } from "sonner";
-import { Building2, Check, ChevronsUpDown, Loader2, Plus } from "lucide-react";
+import { Building2, Check, ChevronsUpDown, Loader2, Plus, Trash2 } from "lucide-react";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import { Label } from "../ui/label";
@@ -23,6 +23,7 @@ import {
   DialogTitle,
 } from "../ui/dialog";
 import { useAuth, type Tenant } from "@/src/contexts/AuthContext";
+import { useConfirm } from "@/src/contexts/ConfirmContext";
 import { extractErrorMessage } from "@/src/utils/errorUtils";
 
 function companyName(t: Tenant): string {
@@ -61,7 +62,10 @@ function CompanyMark({ tenant, size = 28 }: { tenant: Tenant; size?: number }) {
  * own records; switching reloads the app in the chosen company.
  */
 export default function WorkspaceSwitcher() {
-  const { tenants, currentTenant, switchTenant, addCompany } = useAuth();
+  const { tenants, currentTenant, switchTenant, addCompany, removeCompany } = useAuth();
+  const confirm = useConfirm();
+  const [manageOpen, setManageOpen] = useState(false);
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [switchingTo, setSwitchingTo] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
   const [name, setName] = useState("");
@@ -85,6 +89,28 @@ export default function WorkspaceSwitcher() {
     if (!ok) {
       setSwitchingTo(null);
       toast.error("Couldn't open that company. Sign out and in again, then try once more.");
+    }
+  };
+
+  // Extra companies in this group that the owner may remove (never the main one).
+  const removable = tenants.filter((t) => !!mainId && t.parent_tenant_id === mainId);
+
+  const handleRemove = async (t: Tenant) => {
+    const ok = await confirm({
+      title: `Remove ${companyName(t)}?`,
+      description: `${companyName(t)} will disappear from your company menu and nobody can use it. Its records are kept, so BizTrack support can restore it if you change your mind.`,
+      destructive: true,
+      confirmLabel: "Remove company",
+    });
+    if (!ok) return;
+    try {
+      setRemovingId(t.id);
+      await removeCompany(t.id);
+      toast.success(`${companyName(t)} removed`);
+    } catch (error) {
+      toast.error(extractErrorMessage(error, "Couldn't remove the company. Try again."));
+    } finally {
+      setRemovingId(null);
     }
   };
 
@@ -162,10 +188,59 @@ export default function WorkspaceSwitcher() {
                 <Plus className="h-4 w-4" />
                 <span>Add a company</span>
               </DropdownMenuItem>
+              {removable.length > 0 ? (
+                <DropdownMenuItem onSelect={() => setManageOpen(true)} className="gap-2 py-2">
+                  <Trash2 className="h-4 w-4" />
+                  <span>Remove a company</span>
+                </DropdownMenuItem>
+              ) : null}
             </>
           ) : null}
         </DropdownMenuContent>
       </DropdownMenu>
+
+      <Dialog open={manageOpen} onOpenChange={(o) => !removingId && setManageOpen(o)}>
+        <DialogContent className="sm:max-w-md">
+          <DialogHeader>
+            <DialogTitle>Remove a company</DialogTitle>
+            <DialogDescription>
+              Remove a company you added. Your main company can&apos;t be removed here.
+            </DialogDescription>
+          </DialogHeader>
+          <ul className="divide-y rounded-md border">
+            {removable.map((t) => (
+              <li key={t.id} className="flex items-center gap-2 px-3 py-2">
+                <CompanyMark tenant={t} />
+                <span className="min-w-0 flex-1 truncate text-sm font-medium">
+                  {companyName(t)}
+                </span>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className="text-red-600 hover:text-red-700"
+                  disabled={!!removingId}
+                  onClick={() => void handleRemove(t)}
+                >
+                  {removingId === t.id ? (
+                    <Loader2 className="mr-1 h-4 w-4 animate-spin" />
+                  ) : (
+                    <Trash2 className="mr-1 h-4 w-4" />
+                  )}
+                  Remove
+                </Button>
+              </li>
+            ))}
+            {removable.length === 0 ? (
+              <li className="px-3 py-3 text-sm text-muted-foreground">No added companies left.</li>
+            ) : null}
+          </ul>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setManageOpen(false)} disabled={!!removingId}>
+              Done
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={addOpen} onOpenChange={(o) => !adding && setAddOpen(o)}>
         <DialogContent className="sm:max-w-md">

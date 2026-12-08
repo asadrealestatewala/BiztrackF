@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, Image, Pressable, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useAuth, type Tenant } from '../../contexts/AuthContext';
-import { appError } from '../../utils/appDialog';
+import { appConfirm, appError } from '../../utils/appDialog';
 import { extractErrorMessage } from '../../utils/errorUtils';
 
 function companyName(t: Tenant): string {
@@ -43,7 +43,8 @@ function CompanyMark({ tenant }: { tenant: Tenant }) {
  * every screen in the chosen company.
  */
 export function CompanySwitcher({ onSwitched }: { onSwitched?: () => void }) {
-  const { tenants, currentTenant, switchTenant, addCompany } = useAuth();
+  const { tenants, currentTenant, switchTenant, addCompany, removeCompany } = useAuth();
+  const [removingId, setRemovingId] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [adding, setAdding] = useState(false);
@@ -71,6 +72,25 @@ export function CompanySwitcher({ onSwitched }: { onSwitched?: () => void }) {
     } else {
       appError("Couldn't open that company", 'Sign out and in again, then try once more.');
     }
+  };
+
+  const askRemove = (t: Tenant) => {
+    appConfirm({
+      title: `Remove ${companyName(t)}?`,
+      message: `${companyName(t)} will disappear from your company menu and nobody can use it. Its records are kept, so BizTrack support can restore it.`,
+      confirmLabel: 'Remove',
+      destructive: true,
+      onConfirm: async () => {
+        try {
+          setRemovingId(t.id);
+          await removeCompany(t.id);
+        } catch (e) {
+          appError("Couldn't remove the company", extractErrorMessage(e, 'Try again.'));
+        } finally {
+          setRemovingId(null);
+        }
+      },
+    });
   };
 
   const add = async () => {
@@ -133,6 +153,22 @@ export function CompanySwitcher({ onSwitched }: { onSwitched?: () => void }) {
                   <ActivityIndicator size="small" color="#2563eb" />
                 ) : active ? (
                   <Ionicons name="checkmark" size={18} color="#2563eb" />
+                ) : null}
+                {canAdd && t.parent_tenant_id === mainId ? (
+                  removingId === t.id ? (
+                    <ActivityIndicator size="small" color="#dc2626" />
+                  ) : (
+                    <Pressable
+                      onPress={() => askRemove(t)}
+                      disabled={!!removingId || !!busyId}
+                      hitSlop={8}
+                      accessibilityRole="button"
+                      accessibilityLabel={`Remove ${companyName(t)}`}
+                      style={{ padding: 4 }}
+                    >
+                      <Ionicons name="trash-outline" size={18} color="#dc2626" />
+                    </Pressable>
+                  )
                 ) : null}
               </Pressable>
             );

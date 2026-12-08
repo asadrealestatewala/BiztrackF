@@ -427,6 +427,62 @@ async def add_linked_company(
     }
 
 
+@router.delete("/companies/{company_id}")
+async def remove_linked_company(
+    company_id: str,
+    current_user = Depends(get_current_user),
+    db: Session = Depends(get_db)
+):
+    """Owner removes one of their extra (linked) companies.
+
+    The company is switched off and disappears from the company menu; its
+    records are kept so the console can restore it. The main company can't be
+    removed, and only an owner of both the company and its main company can do it.
+    """
+    from ...services import linked_companies as lc
+
+    tenant = get_tenant_by_id(company_id, db) if _is_uuid(company_id) else None
+    if not tenant:
+        raise HTTPException(status_code=404, detail="Company not found")
+    main = lc.main_company(db, tenant)
+    if not lc.is_owner(db, tenant.id, current_user.id) or (
+        str(main.id) != str(tenant.id) and not lc.is_owner(db, main.id, current_user.id)
+    ):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only the owner of the main company can remove companies",
+        )
+    lc.remove_linked_company(db, tenant, current_user.id)
+    try:
+        from ...config.audit_models import AuditLog
+        db.add(AuditLog(
+            eventId=str(uuid.uuid4()),
+            eventType="linked_company_removed",
+            severity="medium",
+            userId=current_user.id,
+            tenant_id=tenant.id,
+            resourceType="tenant",
+            resourceId=str(tenant.id),
+            action="remove_company",
+            details={"main_tenant_id": str(main.id), "name": tenant.name},
+            success=True,
+        ))
+        db.commit()
+    except Exception as audit_err:
+        db.rollback()
+        logger.warning("Audit log for company removal failed: %s", audit_err)
+    logger.info("Linked company %s removed by %s", tenant.id, current_user.id)
+    return {"success": True, "main_tenant_id": str(main.id)}
+
+
+def _is_uuid(value: str) -> bool:
+    try:
+        uuid.UUID(str(value))
+        return True
+    except ValueError:
+        return False
+
+
 @router.get("/{tenant_id}")
 async def get_tenant(
     tenant_id: str,

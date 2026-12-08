@@ -505,6 +505,11 @@ export class ApiService {
     return this.post('/tenants/companies', { name });
   }
 
+  // Owner removes an extra company (switched off and hidden; the console can restore it).
+  async removeLinkedCompany(tenantId: string) {
+    return this.delete(`/tenants/companies/${tenantId}`);
+  }
+
   async switchTenant(tenantId: string) {
     // Verify user has access to this tenant using stored tenants (no API call)
     const storedTenants = this.getUserTenants();

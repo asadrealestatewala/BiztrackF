@@ -680,6 +680,11 @@ export class ApiService {
     return this.post("/tenants/companies", { name });
   }
 
+  // Owner removes an extra company (switched off and hidden; the console can restore it).
+  async removeLinkedCompany(tenantId: string) {
+    return this.delete(`/tenants/companies/${tenantId}`);
+  }
+
   async createTenantFromLanding(data: {
     planId: string;
     tenantName: string;
