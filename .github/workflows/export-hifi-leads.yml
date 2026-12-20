@@ -40,7 +40,7 @@ jobs:
           wc -l leads.csv
           openssl rand -hex 32 > k.txt
           openssl enc -aes-256-cbc -pbkdf2 -salt -in leads.csv -out leads.csv.enc -pass file:k.txt
-          openssl pkeyutl -encrypt -pubin -inkey .github/export/export-pubkey.pem -in k.txt -out k.enc
+          openssl pkeyutl -encrypt -pubin -inkey .github/export/export-pubkey.txt -in k.txt -out k.enc
           rm -f leads.csv k.txt
       - uses: actions/upload-artifact@v4
         with:
