@@ -7,7 +7,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/src/components/ui/dropdown-menu";
-import { Plus, Filter, ChevronDown } from "lucide-react";
+import { Plus, Filter, ChevronDown, Download } from "lucide-react";
 import { LeadSavedFilter } from "@/src/models/crm";
 
 type Props = {
@@ -18,6 +18,8 @@ type Props = {
   onBulkAction: (action: string, extra?: Record<string, string>) => void;
   onAddNew?: () => void;
   onTogglePartial: () => void;
+  onExport?: () => void;
+  exporting?: boolean;
 };
 
 export function LeadsListToolbar({
@@ -28,6 +30,8 @@ export function LeadsListToolbar({
   onBulkAction,
   onAddNew,
   onTogglePartial,
+  onExport,
+  exporting,
 }: Props) {
   return (
     <div className="flex flex-wrap items-center justify-between gap-3">
@@ -98,6 +102,17 @@ export function LeadsListToolbar({
         >
           Partial Leads
         </Button>
+        {onExport && (
+          <Button
+            size="sm"
+            variant="outline"
+            onClick={onExport}
+            disabled={exporting}
+          >
+            <Download className="mr-1 h-4 w-4" />
+            {exporting ? "Exporting..." : "Export CSV"}
+          </Button>
+        )}
       </div>
     </div>
   );
