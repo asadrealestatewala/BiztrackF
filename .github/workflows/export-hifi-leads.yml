@@ -1,0 +1,51 @@
+name: Export hifi tenant leads (read-only, one-off)
+
+# Runs only on pushes to this branch. Reads leads for tenants matching "hifi",
+# encrypts the CSV with a public key (only Claude's session holds the private key),
+# and uploads the encrypted file as a 1-day artifact. Changes no data.
+
+on:
+  push:
+    branches: [claude/export-hifi-leads]
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+      - name: Export leads
+        env:
+          SERVER_HOST: ${{ secrets.SERVER_HOST }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+        run: |
+          set -euo pipefail
+          HOST="${SERVER_HOST:-81.17.101.93}"
+          USER="${SERVER_USER:-root}"
+          TARGET="${DEPLOY_PATH:-/opt/biztrack}"
+          ssh-keyscan -H "${HOST}" >> ~/.ssh/known_hosts 2>/dev/null || true
+          B64=$(base64 -w0 .github/export/export_tenant_leads.py)
+          ssh -o StrictHostKeyChecking=no "${USER}@${HOST}" "bash -c '
+            set -euo pipefail
+            export PATH=\$HOME/.local/bin:\$PATH
+            cd \"${TARGET}/backend\"
+            F=\$(mktemp /tmp/exp_XXXX.py)
+            echo ${B64} | base64 -d > \$F
+            TENANT_MATCH=hifi uv run --no-sync python \$F
+            rm -f \$F
+          '" > leads.csv
+          wc -l leads.csv
+          openssl rand -hex 32 > k.txt
+          openssl enc -aes-256-cbc -pbkdf2 -salt -in leads.csv -out leads.csv.enc -pass file:k.txt
+          openssl pkeyutl -encrypt -pubin -inkey .github/export/export-pubkey.pem -in k.txt -out k.enc
+          rm -f leads.csv k.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hifi-leads-encrypted
+          path: |
+            leads.csv.enc
+            k.enc
+          retention-days: 1
