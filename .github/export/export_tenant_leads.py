@@ -1,35 +1,29 @@
-"""Read-only: export leads for tenants whose name or domain matches TENANT_MATCH.
-Writes CSV to stdout, logs only counts and tenant names to stderr."""
-import csv, os, sys
+"""Read-only: export full lead records (plus notes, tasks, extra contacts) for tenants
+matching TENANT_MATCH. Writes JSON to stdout; logs only counts to stderr."""
+import json, os, sys
 from dotenv import load_dotenv
 from sqlalchemy import create_engine, text
 
 load_dotenv(os.path.join(os.getcwd(), ".env"))
 match = os.environ.get("TENANT_MATCH", "hifi")
 engine = create_engine(os.environ["DATABASE_URL"])
-COLS = ["firstName", "lastName", "email", "phone", "workPhone", "homePhone", "company",
-        "jobTitle", "leadSource", "refSource", "campaignSource", "status", "pipelineStage",
-        "leadRating", "leadType", "priority", "address", "city", "description", "notes",
-        "tags", "createdAt"]
+out = {}
 with engine.connect() as conn:
     conn.execute(text("SET TRANSACTION READ ONLY"))
     tenants = conn.execute(text(
-        "SELECT id, name, domain FROM tenants WHERE name ILIKE :m OR domain ILIKE :m"),
+        "SELECT id, name FROM tenants WHERE name ILIKE :m OR domain ILIKE :m"),
         {"m": f"%{match}%"}).all()
-    print(f"Matched tenants: {len(tenants)}", file=sys.stderr)
-    if not tenants:
-        sys.exit(2)
-    names = {t.id: t.name for t in tenants}
-    cols_sql = ", ".join(f'l."{c}"' for c in COLS)
-    rows = conn.execute(text(
-        f'SELECT l.tenant_id, {cols_sql} FROM leads l WHERE l.tenant_id = ANY(:ids) '
-        'ORDER BY l."createdAt" DESC'), {"ids": list(names)}).all()
-    print(f"Leads exported: {len(rows)}", file=sys.stderr)
-    w = csv.writer(sys.stdout)
-    w.writerow(["tenant"] + COLS)
-    for r in rows:
-        vals = []
-        for v in r[1:]:
-            v = "; ".join(map(str, v)) if isinstance(v, list) else ("" if v is None else str(v))
-            vals.append(v)
-        w.writerow([names[r[0]]] + vals)
+    ids = [t.id for t in tenants]
+    out["tenants"] = {str(t.id): t.name for t in tenants}
+    def q(sql):
+        return [dict(r._mapping) for r in conn.execute(text(sql), {"ids": ids}).all()]
+    out["leads"] = q('SELECT * FROM leads WHERE tenant_id = ANY(:ids) ORDER BY "createdAt" DESC')
+    for t in ("lead_notes", "lead_tasks", "lead_additional_contacts"):
+        try:
+            with conn.begin_nested():
+                out[t] = q(f'SELECT * FROM {t} WHERE tenant_id = ANY(:ids)')
+        except Exception:
+            out[t] = []
+    out["users"] = q('SELECT id, "firstName", "lastName", "userName", email FROM users WHERE tenant_id = ANY(:ids)')
+    print("counts:", {k: len(v) for k, v in out.items()}, file=sys.stderr)
+json.dump(out, sys.stdout, default=str)
