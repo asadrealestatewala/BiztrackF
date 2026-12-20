@@ -16,10 +16,8 @@ with engine.connect() as conn:
     tenants = conn.execute(text(
         "SELECT id, name, domain FROM tenants WHERE name ILIKE :m OR domain ILIKE :m"),
         {"m": f"%{match}%"}).all()
-    print(f"Matched tenants: {[(t.name, t.domain) for t in tenants]}", file=sys.stderr)
+    print(f"Matched tenants: {len(tenants)}", file=sys.stderr)
     if not tenants:
-        all_t = conn.execute(text("SELECT name FROM tenants ORDER BY name")).scalars().all()
-        print(f"No match. All tenant names: {all_t}", file=sys.stderr)
         sys.exit(2)
     names = {t.id: t.name for t in tenants}
     cols_sql = ", ".join(f'l."{c}"' for c in COLS)
