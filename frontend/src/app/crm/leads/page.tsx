@@ -53,6 +53,7 @@ function CRMLeadsContent() {
   const [savedFilters, setSavedFilters] = useState<LeadSavedFilter[]>([]);
   const [isCreateDialogOpen, setIsCreateDialogOpen] = useState(false);
   const [showPartialOnly, setShowPartialOnly] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const initialLoadDone = useRef(false);
 
   useEffect(() => {
@@ -175,6 +176,71 @@ function CRMLeadsContent() {
     loadLeads();
   };
 
+  const handleExport = async () => {
+    setExporting(true);
+    try {
+      const active: CRMLeadFilters = {
+        ...filters,
+        isPartial: showPartialOnly ? true : undefined,
+      };
+      const rows: Lead[] = [];
+      for (let p = 1; p <= 200; p++) {
+        const res = await CRMService.getLeads(active, p, 1000);
+        const batch = Array.isArray(res?.leads) ? (res.leads as Lead[]) : [];
+        rows.push(...batch);
+        if (p >= (res?.pagination?.pages || 1)) break;
+      }
+      const cols = [
+        "firstName",
+        "lastName",
+        "email",
+        "phone",
+        "workPhone",
+        "homePhone",
+        "company",
+        "jobTitle",
+        "leadSource",
+        "refSource",
+        "campaignSource",
+        "status",
+        "pipelineStage",
+        "leadRating",
+        "leadType",
+        "priority",
+        "address",
+        "city",
+        "description",
+        "notes",
+        "tags",
+        "createdAt",
+      ];
+      const esc = (v: unknown) => {
+        let t = Array.isArray(v) ? v.join("; ") : v == null ? "" : String(v);
+        if (/^[=+\-@]/.test(t)) t = "'" + t;
+        return `"${t.replace(/"/g, '""')}"`;
+      };
+      const csv = [
+        cols.join(","),
+        ...rows.map((r) =>
+          cols.map((c) => esc((r as unknown as Record<string, unknown>)[c])).join(","),
+        ),
+      ].join("\r\n");
+      const blob = new Blob(["\uFEFF" + csv], {
+        type: "text/csv;charset=utf-8",
+      });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `leads-${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } finally {
+      setExporting(false);
+    }
+  };
+
   const pinned = Array.isArray(savedFilters)
     ? savedFilters.filter((f) => f?.pinned)
     : [];
@@ -201,6 +267,8 @@ function CRMLeadsContent() {
             setPage(1);
           }}
           onBulkAction={runBulk}
+          onExport={handleExport}
+          exporting={exporting}
           onAddNew={canCreate() ? () => setIsCreateDialogOpen(true) : undefined}
           onTogglePartial={() => {
             setShowPartialOnly((v) => !v);
