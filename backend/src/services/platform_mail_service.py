@@ -39,7 +39,7 @@ def api_key() -> str:
 
 
 def mailbox_address() -> str:
-    return (os.getenv("PLATFORM_MAILBOX_ADDRESS") or os.getenv("FROM_EMAIL") or DEFAULT_MAILBOX).strip().lower()
+    return (os.getenv("PLATFORM_MAILBOX_ADDRESS") or DEFAULT_MAILBOX).strip().lower()
 
 
 def mailbox_name() -> str:
