@@ -24,6 +24,6 @@ with engine.connect() as conn:
                 out[t] = q(f'SELECT * FROM {t} WHERE tenant_id = ANY(:ids)')
         except Exception:
             out[t] = []
-    out["users"] = q('SELECT id, "firstName", "lastName", "userName", email FROM users WHERE tenant_id = ANY(:ids)')
+    out["users"] = q('SELECT id, "firstName", "lastName", "userName", email FROM users WHERE id IN (SELECT "assignedToId" FROM leads WHERE tenant_id = ANY(:ids) UNION SELECT "createdById" FROM leads WHERE tenant_id = ANY(:ids))')
     print("counts:", {k: len(v) for k, v in out.items()}, file=sys.stderr)
 json.dump(out, sys.stdout, default=str)
